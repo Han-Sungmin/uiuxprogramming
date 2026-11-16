@@ -92,20 +92,68 @@ main,
   outline-offset: 3px;
 }
 
-/* 내비게이션을 한 줄로 배치하고 조작 상태를 보여줍니다. */
-.site-nav {
+/* ---------------------------------------------------------------
+   10주차: 화면 위에 고정되는 메뉴 막대
+   --------------------------------------------------------------- */
+.top-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid #e0e1ec;
+  background-color: rgba(246, 246, 251, 0.96);
+}
+
+.top-bar-inner {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  gap: 16px;
+  max-width: 960px;
+  min-height: 64px;
+  margin: 0 auto;
+  padding: 8px 24px;
+}
+
+.brand {
+  color: #4f46e5;
+  font-size: 18px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand:focus-visible {
+  outline: 3px solid #b9b4ef;
+  outline-offset: 3px;
+}
+
+/* 넓은 화면에서는 메뉴가 항상 보이므로 열기·닫기 버튼을 숨깁니다. */
+.menu-toggle {
+  display: none;
+}
+
+/* 메뉴 목록을 한 줄로 배치합니다. (ul 기본 점·여백 제거) */
+.site-nav {
+  margin-left: auto;
+}
+
+.site-nav ul {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .site-nav a {
-  display: inline-block;
-  padding: 10px 14px;
+  display: block;
+  padding: 8px 12px;
   border-radius: 8px;
-  color: inherit;
+  color: #5e6272;
+  font-size: 15px;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -114,9 +162,21 @@ main,
   background-color: #ebe9ff;
 }
 
-.site-nav a:focus {
+.site-nav a:focus-visible {
   outline: 3px solid #b9b4ef;
-  outline-offset: 3px;
+  outline-offset: 2px;
+}
+
+/* 현재 위치: 색만이 아니라 배경과 아래 막대(모양)로도 구분합니다. */
+.site-nav a.is-current {
+  color: #4f46e5;
+  background-color: #ebe9ff;
+  box-shadow: inset 0 -3px 0 #4f46e5;
+}
+
+/* 고정 메뉴 막대에 section 제목이 가려지지 않도록 이동 위치를 아래로 내립니다. */
+main section[id] {
+  scroll-margin-top: 80px;
 }
 
 /* 각 section을 하나의 카드 영역으로 구분합니다. */
@@ -854,10 +914,68 @@ input[type="email"].is-invalid {
   font-weight: 700;
 }
 
-/* 검색어와 상태를 한 줄에, 버튼은 그 아래 줄에 둡니다. */
+/* 10주차: 신고 상태 필터 버튼 */
+.filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #c9c6ee;
+  border-radius: 999px;
+  color: #4038a5;
+  font: inherit;
+  font-weight: 700;
+  background-color: #fff;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.filter-button:hover {
+  background-color: #ebe9ff;
+}
+
+.filter-button:focus-visible {
+  outline: 3px solid #b9b4ef;
+  outline-offset: 2px;
+}
+
+/* 선택된 필터: 채운 배경 + 앞의 ✓ 표시로 색 외에도 구분합니다. */
+.filter-button.is-active {
+  border-color: #4f46e5;
+  color: #fff;
+  background-color: #4f46e5;
+}
+
+.filter-button.is-active::before {
+  content: "✓";
+}
+
+.filter-count {
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  color: #4038a5;
+  font-size: 13px;
+  text-align: center;
+  background-color: #ebe9ff;
+}
+
+.history-list[hidden] {
+  display: none;
+}
+
+/* 검색어 칸 한 줄, 버튼은 그 아래 줄에 둡니다. */
 .history-search {
   display: grid;
-  grid-template-columns: 1fr 200px;
+  grid-template-columns: 1fr;
   gap: 0 16px;
   margin-bottom: 8px;
   padding: 20px;
@@ -1052,6 +1170,35 @@ body.dark .optional {
 body.dark .site-nav a:hover {
   color: #fff;
   background-color: #3a3850;
+}
+
+/* 10주차 메뉴 막대 · 현재 위치 · 필터의 어두운 화면 */
+body.dark .top-bar {
+  border-bottom-color: #3a3b48;
+  background-color: rgba(32, 33, 42, 0.96);
+}
+
+body.dark .brand {
+  color: #b9b5ff;
+}
+
+body.dark .site-nav a.is-current {
+  color: #fff;
+  background-color: #3a3850;
+  box-shadow: inset 0 -3px 0 #b9b5ff;
+}
+
+body.dark .menu-toggle,
+body.dark .filter-button {
+  border-color: #50515f;
+  color: #f4f4f8;
+  background-color: #2d2e38;
+}
+
+body.dark .filter-button.is-active {
+  border-color: #b9b5ff;
+  color: #20212a;
+  background-color: #b9b5ff;
 }
 
 body.dark .theme-button {
@@ -1291,17 +1438,6 @@ body.dark #subscribe-message.is-info { color: #4038a5; }
     border-radius: 14px;
   }
 
-  /* 내비게이션을 세로로 쌓습니다. */
-  .site-nav {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .site-nav a {
-    padding: 12px 14px;
-  }
-
   /* 소개 글 아래에 이미지를 배치합니다. */
   .about-layout {
     flex-direction: column;
@@ -1410,3 +1546,84 @@ body.dark #subscribe-message.is-info { color: #4038a5; }
     padding: 20px 16px;
   }
 } /* 768px 미디어 쿼리 끝 */
+
+/* ---------------------------------------------------------------
+   10주차: 좁은 화면(960px 이하)의 메뉴
+   메뉴 6개가 한 줄에 들어가지 않는 폭부터 '메뉴 열기' 버튼으로 바꿉니다.
+   버튼은 메뉴 막대 안에 있어 콘텐츠와 겹치지 않고,
+   펼친 메뉴도 막대 안에서 아래로 늘어나 버튼을 가리지 않습니다.
+   --------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .top-bar-inner {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    min-height: 56px;
+    padding: 8px 16px;
+  }
+
+  .brand {
+    font-size: 17px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-left: auto;
+    padding: 8px 14px;
+    border: 1px solid #c9c6ee;
+    border-radius: 8px;
+    color: #4038a5;
+    font: inherit;
+    font-weight: 700;
+    background-color: #fff;
+    cursor: pointer;
+  }
+
+  .menu-toggle:focus-visible {
+    outline: 3px solid #b9b4ef;
+    outline-offset: 2px;
+  }
+
+  /* 닫힌 상태에서는 메뉴를 숨기고, is-open일 때만 버튼 아래 줄에 펼칩니다. */
+  .site-nav {
+    display: none;
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-bottom: 8px;
+  }
+
+  .site-nav.is-open {
+    display: block;
+  }
+
+  .site-nav ul {
+    display: grid;
+    gap: 4px;
+  }
+
+  .site-nav a {
+    padding: 12px 14px;
+    font-size: 16px;
+  }
+
+  /* 세로 메뉴에서는 아래 막대 대신 왼쪽 막대로 현재 위치를 표시합니다. */
+  .site-nav a.is-current {
+    box-shadow: inset 4px 0 0 #4f46e5;
+  }
+
+  body.dark .site-nav a.is-current {
+    box-shadow: inset 4px 0 0 #b9b5ff;
+  }
+
+  main section[id] {
+    scroll-margin-top: 72px;
+  }
+}
+
+@media (max-width: 768px) {
+  .filter-button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}

@@ -4,6 +4,7 @@
 // 중간고사: 완료한 신고를 '내 신고 내역'에 모아 다시 열기 · 조건으로 찾기 · 신고 취소를 추가합니다.
 // 9주차: 분실물 신고를 하나의 form으로 묶어 조건부 입력 · 입력 중 피드백 · submit 검사 · 접수 중/완료/실패 처리를 추가하고,
 //        신고 내역을 브라우저 저장 공간(localStorage)에 저장합니다.
+// 10주차: 고정 메뉴의 현재 위치 표시(aria-current) · 신고 내역 상태 필터(aria-pressed) · 모바일 메뉴(aria-expanded)를 추가합니다.
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -795,8 +796,7 @@ function handleReportPlace() {
 
   resetTabsAndPanels();
   activateTab(placeTab);
-  document.querySelector("#steps").scrollIntoView({ behavior: "smooth" });
-  placeTab.focus({ preventScroll: true });
+  goToSection("steps", placeTab); // 10주차: 메뉴의 현재 위치도 '이용 방법'으로 바뀝니다.
 }
 
 // click(다른 물건 신고하기): 입력값 · 조건부 칸 · 오류 · 상태 문구 · 버튼 상태를 모두 초기화하고 1단계로 돌아갑니다.
@@ -859,7 +859,7 @@ contactRadios.forEach(function (radio) {
 const historyStats = document.querySelector("#historyStats");
 const historySearch = document.querySelector("#historySearch");
 const historyKeyword = document.querySelector("#historyKeyword");
-const historyStatus = document.querySelector("#historyStatus");
+const filterButtons = document.querySelectorAll(".filter-button"); // 10주차 상태 필터
 const historyNotice = document.querySelector("#historyNotice");
 const historyResultText = document.querySelector("#historyResultText");
 const historyList = document.querySelector("#historyList");
@@ -872,7 +872,7 @@ const statusNames = { all: "전체", active: "접수 중", canceled: "취소됨"
 // 9주차: 접수한 신고 (최근 신고가 앞). localStorage에서 불러오므로 새로고침해도 남아 있습니다.
 let reports = loadReports();
 let appliedKeyword = ""; // 검사를 통과해 실제로 적용된 검색어
-let appliedStatus = "all";
+let appliedStatus = "all"; // 10주차: 선택한 필터 버튼의 data-filter 값 (all · active · canceled)
 let openNumber = ""; // 자세히 보기를 펼친 신고 번호
 let cancelingNumber = ""; // 취소 사유를 고르는 중인 신고 번호
 
@@ -1039,27 +1039,44 @@ function renderHistory() {
   historyStats.hidden = reports.length === 0;
   historySearch.hidden = reports.length === 0;
 
+  // 10주차: 필터 버튼의 선택 표시(is-active · aria-pressed)와 상태별 건수를 목록과 함께 바꿉니다.
+  const counts = { all: reports.length, active: activeCount, canceled: reports.length - activeCount };
+  filterButtons.forEach(function (button) {
+    const isActive = button.dataset.filter === appliedStatus;
+    button.classList.toggle("is-active", isActive);
+    button.setAttribute("aria-pressed", String(isActive));
+    button.querySelector(".filter-count").textContent = counts[button.dataset.filter];
+  });
+
   historyList.textContent = "";
   matches.forEach(function (report) {
     historyList.append(createHistoryItem(report));
   });
+  // 결과가 없으면 빈 목록 대신 안내 문구만 보여 줍니다.
+  historyList.hidden = matches.length === 0;
+  historyEmpty.hidden = matches.length !== 0;
 
   if (reports.length === 0) {
-    historyResultText.textContent = "";
+    // ① 전체 목록이 없는 경우: 어떤 필터를 골랐든 신고부터 하도록 안내합니다.
+    historyResultText.textContent = "표시 중인 신고 0건";
     historyEmptyText.textContent = "아직 접수한 신고가 없습니다. 잃어버린 물건이 있다면 먼저 분실물 신고를 해 주세요.";
     historyEmptyAction.textContent = "분실물 신고하러 가기";
-    historyEmpty.hidden = false;
   } else if (matches.length === 0) {
-    historyResultText.textContent = "전체 " + reports.length + "건 중 0건";
-    historyEmptyText.textContent = conditionText + "에 맞는 신고가 없습니다. "
-      + "검색어를 줄이거나 상태를 '전체'로 바꿔 보세요.";
-    historyEmptyAction.textContent = "조건 초기화하고 전체 보기";
-    historyEmpty.hidden = false;
+    // ② 신고는 있지만 선택한 조건에 맞는 결과만 없는 경우
+    historyResultText.textContent = conditionText + " · 전체 " + reports.length + "건 중 0건 표시";
+    if (appliedKeyword === "") {
+      historyEmptyText.textContent = appliedStatus === "canceled"
+        ? "취소한 신고가 없습니다. 접수한 신고 " + reports.length + "건은 모두 '접수 중'입니다."
+        : "접수 중인 신고가 없습니다. 접수한 신고 " + reports.length + "건은 모두 취소되었습니다.";
+      historyEmptyAction.textContent = "전체 신고 보기";
+    } else {
+      historyEmptyText.textContent = conditionText + "에 맞는 신고가 없습니다. "
+        + "검색어를 줄이거나 '전체' 필터를 눌러 보세요.";
+      historyEmptyAction.textContent = "조건 초기화하고 전체 보기";
+    }
   } else {
-    historyResultText.textContent = conditionText === ""
-      ? "최근에 접수한 신고가 위에 표시됩니다."
-      : conditionText + " · 전체 " + reports.length + "건 중 " + matches.length + "건을 찾았습니다.";
-    historyEmpty.hidden = true;
+    historyResultText.textContent = (conditionText === "" ? "전체" : conditionText)
+      + " · " + matches.length + "건 표시 중 (전체 " + reports.length + "건, 최근 신고가 위)";
   }
 }
 
@@ -1089,7 +1106,13 @@ function applyHistorySearch() {
 
   clearFieldError(historyKeyword);
   appliedKeyword = keyword;
-  appliedStatus = historyStatus.value;
+  historyNotice.textContent = "";
+  renderHistory();
+}
+
+// 10주차 click(상태 필터 버튼): 누른 버튼의 data-filter로 바로 목록을 바꿉니다. (적용된 검색어는 유지)
+function handleFilterClick(event) {
+  appliedStatus = event.currentTarget.dataset.filter;
   historyNotice.textContent = "";
   renderHistory();
 }
@@ -1102,7 +1125,6 @@ function handleHistorySearch(event) {
 // 검색어·상태·오류를 지우고 전체 목록을 보여 줍니다.
 function resetHistorySearch() {
   historyKeyword.value = "";
-  historyStatus.value = "all";
   clearFieldError(historyKeyword);
   appliedKeyword = "";
   appliedStatus = "all";
@@ -1126,8 +1148,7 @@ function handleHistoryEmptyAction() {
   const target = reportIntro.hidden
     ? document.querySelector(".report-step:not([hidden]) h3")
     : reportStartButton;
-  document.querySelector("#report").scrollIntoView({ behavior: "smooth" });
-  target.focus({ preventScroll: true });
+  goToSection("report", target); // 10주차: 메뉴의 현재 위치도 '분실물 신고'로 바뀝니다.
 }
 
 // ---------------------------------------------------------------
@@ -1158,7 +1179,7 @@ function confirmCancel(number) {
   }
   // '접수 중'만 보고 있으면 취소한 신고가 목록에서 빠지므로 이유를 알려 줍니다.
   if (appliedStatus === "active") {
-    historyNotice.textContent += " 지금은 '접수 중'만 보고 있어 목록에서 빠졌습니다. 상태를 '전체'로 바꾸면 다시 볼 수 있습니다.";
+    historyNotice.textContent += " 지금은 '접수 중'만 보고 있어 목록에서 빠졌습니다. 위의 '전체' 필터를 누르면 다시 볼 수 있습니다.";
   }
   // 9주차: 취소한 상태도 브라우저 저장 공간에 반영합니다.
   if (!storeReports()) {
@@ -1167,7 +1188,7 @@ function confirmCancel(number) {
 
   renderHistory();
   if (!focusHistoryButton(number, "toggle")) {
-    historyStatus.focus();
+    document.querySelector(".filter-button.is-active").focus();
   }
 }
 
@@ -1210,7 +1231,7 @@ function handleReportHistory() {
   cancelingNumber = "";
   historyNotice.textContent = "";
   resetHistorySearch();
-  document.querySelector("#history").scrollIntoView({ behavior: "smooth" });
+  goToSection("history"); // 10주차: 메뉴의 현재 위치도 '내 신고 내역'으로 바뀝니다.
   focusHistoryButton(openNumber, "toggle", { preventScroll: true });
 }
 
@@ -1220,7 +1241,9 @@ renderHistory();
 // 이벤트와 함수를 연결합니다.
 document.querySelector("#reportHistory").addEventListener("click", handleReportHistory);
 historySearch.addEventListener("submit", handleHistorySearch);
-historyStatus.addEventListener("change", applyHistorySearch);
+filterButtons.forEach(function (button) {
+  button.addEventListener("click", handleFilterClick);
+});
 historyKeyword.addEventListener("input", function () {
   clearFieldError(historyKeyword);
 });
@@ -1228,3 +1251,182 @@ document.querySelector("#historyReset").addEventListener("click", handleHistoryR
 historyEmptyAction.addEventListener("click", handleHistoryEmptyAction);
 historyList.addEventListener("click", handleHistoryListClick);
 historyList.addEventListener("change", handleHistoryListChange);
+
+// ===============================================================
+// 10주차: 메뉴 이동 · 현재 위치 표시 · 모바일 메뉴
+// 메뉴 클릭(hash 변경) · 새로고침 · 뒤로 가기 · 직접 스크롤 · 화면 안 버튼으로 이동한 경우 모두
+// 실제로 보고 있는 section의 메뉴에 is-current와 aria-current="page"를 붙입니다.
+// ===============================================================
+
+// 1. 필요한 HTML 요소를 선택합니다.
+const topBar = document.querySelector(".top-bar");
+const mainNav = document.querySelector("#main-nav");
+const menuToggle = document.querySelector("#menuToggle");
+const navLinks = document.querySelectorAll(".site-nav a");
+// 메뉴 순서대로, 각 메뉴가 가리키는 section (href="#history" → <section id="history">)
+const navSections = Array.from(navLinks).map(function (link) {
+  return document.querySelector(link.getAttribute("href"));
+});
+// 메뉴 열기 버튼이 보이는 폭 (style.css의 @media (max-width: 960px)와 같은 값)
+const mobileMenuQuery = window.matchMedia("(max-width: 960px)");
+
+// 2. 상태를 저장할 변수를 만듭니다.
+let currentSectionId = "";
+let scrollLockTimer = 0; // 메뉴·버튼으로 이동하는 동안에는 스크롤 위치로 현재 메뉴를 바꾸지 않습니다.
+let isScrollLocked = false;
+let scrollFrame = 0;
+
+// 현재 메뉴 표시: 해당 메뉴에만 is-current + aria-current, 나머지는 모두 제거합니다.
+function setCurrentNav(sectionId) {
+  currentSectionId = sectionId;
+  navLinks.forEach(function (link) {
+    const isCurrent = link.getAttribute("href") === "#" + sectionId;
+    link.classList.toggle("is-current", isCurrent);
+    if (isCurrent) {
+      link.setAttribute("aria-current", "page");
+    } else {
+      link.removeAttribute("aria-current");
+    }
+  });
+}
+
+// 주소의 #hash가 메뉴 목적지 중 하나면 그 section을, 아니면 null을 돌려줍니다.
+function getHashSection() {
+  return navSections.find(function (section) {
+    return "#" + section.id === window.location.hash;
+  }) || null;
+}
+
+// 지금 화면에 보이는 section을 찾습니다: 메뉴 막대 아래, 화면 위쪽 1/4 지점의 선을 지난 마지막 section.
+function getSectionInView() {
+  const line = topBar.offsetHeight + window.innerHeight * 0.25;
+  let current = navSections[0];
+  navSections.forEach(function (section) {
+    if (section.getBoundingClientRect().top <= line) {
+      current = section;
+    }
+  });
+
+  // 페이지 맨 아래에서는 마지막 section(알림 받기)이 위쪽 선까지 올라오지 못하므로 따로 처리합니다.
+  const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  if (atBottom) {
+    const hashSection = getHashSection();
+    // 메뉴로 고른 곳(hash)이 화면에 보이면 그 메뉴를 유지합니다.
+    if (hashSection && navSections.indexOf(hashSection) >= navSections.indexOf(current)
+      && hashSection.getBoundingClientRect().top < window.innerHeight) {
+      return hashSection;
+    }
+    return navSections[navSections.length - 1];
+  }
+  return current;
+}
+
+// 스크롤 위치로 현재 메뉴를 맞추고, 주소의 #hash도 같은 값으로 바꿔 둡니다.
+// (replaceState라서 방문 기록은 늘어나지 않고, 새로고침해도 같은 위치·같은 메뉴가 표시됩니다.)
+function syncNavWithScroll() {
+  scrollFrame = 0;
+  if (isScrollLocked) {
+    return;
+  }
+  const section = getSectionInView();
+  if (section.id !== currentSectionId) {
+    setCurrentNav(section.id);
+  }
+  if (window.location.hash !== "#" + section.id
+    && !(window.location.hash === "" && section === navSections[0])) {
+    history.replaceState(null, "", "#" + section.id);
+  }
+}
+
+function handleScroll() {
+  if (!scrollFrame) {
+    scrollFrame = requestAnimationFrame(syncNavWithScroll);
+  }
+}
+
+// 이동하는 동안(부드러운 스크롤 포함) 잠시 스크롤 위치 계산을 멈췄다가 다시 맞춥니다.
+function lockScrollSync(duration) {
+  isScrollLocked = true;
+  clearTimeout(scrollLockTimer);
+  scrollLockTimer = setTimeout(function () {
+    isScrollLocked = false;
+    syncNavWithScroll();
+  }, duration);
+}
+
+// hashchange: 메뉴 클릭 · 본문 링크 클릭 · 뒤로/앞으로 가기로 #hash가 바뀔 때
+function handleHashChange() {
+  const section = getHashSection();
+  if (section) {
+    setCurrentNav(section.id);
+    lockScrollSync(400);
+  }
+}
+
+// 화면 안의 버튼(내 신고 내역 보기 · 보관 장소 확인하기 · 분실물 신고하러 가기)으로 이동할 때 사용합니다.
+// pushState로 방문 기록을 남겨 뒤로 가기를 누르면 이전 위치와 메뉴로 돌아갑니다.
+function goToSection(sectionId, focusTarget) {
+  const section = document.querySelector("#" + sectionId);
+  if (window.location.hash !== "#" + sectionId) {
+    history.pushState(null, "", "#" + sectionId);
+  }
+  setCurrentNav(sectionId);
+  lockScrollSync(1000);
+  section.scrollIntoView({ behavior: "smooth" });
+  if (focusTarget) {
+    focusTarget.focus({ preventScroll: true });
+  }
+}
+
+// ---------------------------------------------------------------
+// 모바일 메뉴: 실제 표시(is-open) · 버튼 문구 · aria-expanded를 항상 함께 바꿉니다.
+// ---------------------------------------------------------------
+function setMenuOpen(isOpen) {
+  mainNav.classList.toggle("is-open", isOpen);
+  menuToggle.textContent = isOpen ? "메뉴 닫기" : "메뉴 열기";
+  menuToggle.setAttribute("aria-expanded", String(isOpen));
+}
+
+// click(메뉴 열기/닫기)
+function handleMenuToggle() {
+  setMenuOpen(!mainNav.classList.contains("is-open"));
+}
+
+// click(메뉴 항목): 목적지로 이동하면서 펼친 메뉴를 닫습니다. (이동은 a의 기본 동작)
+function handleNavLinkClick() {
+  setMenuOpen(false);
+}
+
+// keydown(Esc): 펼친 메뉴를 닫고 초점을 메뉴 버튼으로 돌려줍니다.
+function handleMenuKeydown(event) {
+  if (event.key === "Escape" && mainNav.classList.contains("is-open")) {
+    setMenuOpen(false);
+    menuToggle.focus();
+  }
+}
+
+// change(화면 폭): 넓은 화면 ↔ 좁은 화면이 바뀌면 메뉴를 닫힌 상태로 맞춥니다.
+// (넓은 화면에서는 CSS가 메뉴를 항상 보여 주므로, 좁은 화면으로 돌아왔을 때 펼쳐진 채 남지 않게 합니다.)
+function handleMenuQueryChange() {
+  setMenuOpen(false);
+}
+
+// 처음 화면(새로고침 포함): 주소에 #hash가 있으면 그 메뉴를, 없으면 지금 보이는 section의 메뉴를 표시합니다.
+const initialSection = getHashSection();
+if (initialSection) {
+  setCurrentNav(initialSection.id);
+  lockScrollSync(400); // 브라우저가 hash 위치로 스크롤을 옮긴 뒤 다시 맞춥니다.
+} else {
+  setCurrentNav(getSectionInView().id);
+}
+
+// 이벤트와 함수를 연결합니다.
+window.addEventListener("hashchange", handleHashChange);
+window.addEventListener("scroll", handleScroll, { passive: true });
+menuToggle.addEventListener("click", handleMenuToggle);
+navLinks.forEach(function (link) {
+  link.addEventListener("click", handleNavLinkClick);
+});
+document.querySelector(".brand").addEventListener("click", handleNavLinkClick);
+document.addEventListener("keydown", handleMenuKeydown);
+mobileMenuQuery.addEventListener("change", handleMenuQueryChange);
