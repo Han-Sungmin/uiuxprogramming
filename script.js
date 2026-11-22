@@ -6,6 +6,8 @@
 //        신고 내역을 브라우저 저장 공간(localStorage)에 저장합니다.
 // 10주차: 고정 메뉴의 현재 위치 표시(aria-current) · 신고 내역 상태 필터(aria-pressed) · 모바일 메뉴(aria-expanded)를 추가합니다.
 // 11주차: 웹 접근성 — 탭 방향키 이동 · 메뉴에 맞춘 브라우저 탭 제목 · 신고별 버튼 이름 · 알림 신청 오류 연결 · 동작 줄이기 설정 존중
+// 12주차: 재사용 UI 컴포넌트 — 탭(initTabs) · 아코디언(initAccordion) · 모달(openModal/closeModal)을
+//         data- 속성 하나로 어디서나 같은 규칙으로 동작하게 정리합니다. (맨 아래 12주차 부분)
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -19,8 +21,6 @@ const agreeMessage = document.querySelector("#agreeMessage");
 const subscribeButton = document.querySelector("#subscribeButton");
 const subscribeMessage = document.querySelector("#subscribe-message");
 
-const tabs = document.querySelectorAll(".tab");
-const panels = document.querySelectorAll(".panel");
 
 // 2. 상태를 저장할 변수를 만듭니다.
 const schoolDomain = ".ac.kr";
@@ -164,60 +164,72 @@ function handleAgreeChange() {
 }
 
 // ---------------------------------------------------------------
-// 탭 UI: 기존 상태 초기화 → 클릭한 탭 활성화
+// 탭 UI (6주차 → 12주차: 재사용 컴포넌트로 정리)
+// 탭 목록이 여러 개여도 같은 함수로 동작합니다. 탭 ↔ 패널 연결은 aria-controls로 찾습니다.
 // ---------------------------------------------------------------
-function resetTabsAndPanels() {
-  tabs.forEach(function (tab) {
-    tab.classList.remove("is-active");
-    tab.setAttribute("aria-selected", "false");
-    tab.tabIndex = -1; // 11주차: 선택되지 않은 탭은 Tab 순서에서 뺍니다.
-  });
-  panels.forEach(function (panel) {
-    panel.classList.remove("is-active");
-    panel.hidden = true;
-  });
-}
 
-function activateTab(clickedTab) {
-  const targetSelector = clickedTab.dataset.target;
-  const targetPanel = document.querySelector(targetSelector);
-
-  clickedTab.classList.add("is-active");
-  clickedTab.setAttribute("aria-selected", "true");
-  clickedTab.tabIndex = 0;
-  targetPanel.classList.add("is-active");
-  targetPanel.hidden = false;
-}
-
-function handleTabClick(event) {
-  resetTabsAndPanels();
-  activateTab(event.currentTarget);
-}
-
-// 11주차 keydown(탭 목록): ←·→로 이전·다음 탭, Home·End로 처음·마지막 탭을 선택하고 초점도 옮깁니다.
-// 선택된 탭 하나만 Tab 순서에 있으므로, Tab 한 번이면 탭 목록을 지나 패널로 이동합니다.
-function handleTabKeydown(event) {
-  const tabList = Array.from(tabs);
-  const index = tabList.indexOf(event.currentTarget);
-  let nextIndex = -1;
-
-  if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-    nextIndex = (index + 1) % tabList.length;
-  } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-    nextIndex = (index - 1 + tabList.length) % tabList.length;
-  } else if (event.key === "Home") {
-    nextIndex = 0;
-  } else if (event.key === "End") {
-    nextIndex = tabList.length - 1;
+// 12주차 공통: 방향키로 목록 안의 다음 위치를 계산합니다. (탭 · 아코디언이 함께 사용)
+// ←·↑ 이전, →·↓ 다음(끝에서는 처음으로), Home 처음, End 마지막. 해당 키가 아니면 -1.
+function getRovingIndex(key, index, length) {
+  if (key === "ArrowRight" || key === "ArrowDown") {
+    return (index + 1) % length;
   }
-  if (nextIndex === -1) {
-    return;
+  if (key === "ArrowLeft" || key === "ArrowUp") {
+    return (index - 1 + length) % length;
   }
+  if (key === "Home") {
+    return 0;
+  }
+  if (key === "End") {
+    return length - 1;
+  }
+  return -1;
+}
 
-  event.preventDefault(); // 방향키로 화면이 스크롤되지 않게 막습니다.
-  resetTabsAndPanels();
-  activateTab(tabList[nextIndex]);
-  tabList[nextIndex].focus();
+function getTabs(tabList) {
+  return Array.from(tabList.querySelectorAll('[role="tab"]'));
+}
+
+// 탭 하나를 선택합니다: 선택 표시(is-active · aria-selected) · Tab 순서(tabindex) · 패널 표시(hidden)를 함께 바꿉니다.
+function selectTab(selectedTab, moveFocus) {
+  const tabList = selectedTab.closest('[role="tablist"]');
+
+  getTabs(tabList).forEach(function (tab) {
+    const isSelected = tab === selectedTab;
+    const panel = document.getElementById(tab.getAttribute("aria-controls"));
+
+    tab.classList.toggle("is-active", isSelected);
+    tab.setAttribute("aria-selected", String(isSelected));
+    tab.tabIndex = isSelected ? 0 : -1; // 11주차: 선택되지 않은 탭은 Tab 순서에서 뺍니다.
+    panel.classList.toggle("is-active", isSelected);
+    panel.hidden = !isSelected;
+  });
+
+  if (moveFocus) {
+    selectedTab.focus();
+  }
+}
+
+// data-tabs가 붙은 탭 목록 하나에 click · keydown을 한 번만 연결합니다. (이벤트 위임)
+function initTabs(tabList) {
+  tabList.addEventListener("click", function (event) {
+    const tab = event.target.closest('[role="tab"]');
+    if (tab) {
+      selectTab(tab, false);
+    }
+  });
+
+  // 11주차 keydown: 선택된 탭 하나만 Tab 순서에 있으므로, Tab 한 번이면 탭 목록을 지나 패널로 이동합니다.
+  tabList.addEventListener("keydown", function (event) {
+    const list = getTabs(tabList);
+    const index = list.indexOf(event.target);
+    const nextIndex = getRovingIndex(event.key, index, list.length);
+    if (index === -1 || nextIndex === -1) {
+      return;
+    }
+    event.preventDefault(); // 방향키로 화면이 스크롤되지 않게 막습니다.
+    selectTab(list[nextIndex], true);
+  });
 }
 
 // 이벤트와 함수를 연결합니다.
@@ -226,10 +238,7 @@ subscribeForm.addEventListener("submit", handleSubscribe);
 emailInput.addEventListener("input", handleEmailInput);
 keywordInput.addEventListener("input", handleKeywordInput);
 agreeCheck.addEventListener("change", handleAgreeChange);
-tabs.forEach(function (tab) {
-  tab.addEventListener("click", handleTabClick);
-  tab.addEventListener("keydown", handleTabKeydown);
-});
+document.querySelectorAll("[data-tabs]").forEach(initTabs);
 
 // ===============================================================
 // 7주차: 분실물 신고 흐름
@@ -642,16 +651,14 @@ function handleReportSubmit() {
     return;
   }
   if (typeof reportConfirm.showModal === "function") {
-    reportConfirm.showModal();
+    openModal(reportConfirm, reportSubmitButton); // 12주차: 공통 모달 함수
   } else if (window.confirm("이 내용으로 분실물을 신고할까요?")) {
     reportForm.requestSubmit(confirmSubmitButton);
   }
 }
 
 // click(다시 확인하기): 팝업만 닫고 입력값과 확인 화면은 그대로 둡니다.
-function handleConfirmCancel() {
-  reportConfirm.close();
-}
+// → 12주차: 버튼의 data-modal-close를 공통 모달 이벤트가 처리합니다. (닫힌 뒤 '이 내용으로 신고하기'로 초점 복귀)
 
 // ---------------------------------------------------------------
 // 9주차 submit: 버튼 클릭과 Enter 키가 모두 여기로 들어옵니다.
@@ -678,7 +685,7 @@ function handleReportFormSubmit(event) {
   }
 
   if (reportConfirm.open) {
-    reportConfirm.close();
+    closeModal(reportConfirm, false); // 아래에서 접수 상태 문구 · 오류 칸 · 완료 제목으로 초점을 직접 옮깁니다.
   }
 
   // 최종 검사: 모든 단계를 다시 확인하고, 막히면 오류가 있는 첫 단계를 열어 첫 오류 칸으로 초점을 옮깁니다.
@@ -831,8 +838,7 @@ function completeReport(report) {
 function handleReportPlace() {
   const placeTab = document.querySelector("#tab-place");
 
-  resetTabsAndPanels();
-  activateTab(placeTab);
+  selectTab(placeTab, false); // 12주차: 공통 탭 함수
   goToSection("steps", placeTab); // 10주차: 메뉴의 현재 위치도 '이용 방법'으로 바뀝니다.
 }
 
@@ -871,7 +877,6 @@ reportBack3.addEventListener("click", function () {
   showReportStep(2);
 });
 reportSubmitButton.addEventListener("click", handleReportSubmit);
-document.querySelector("#confirmCancel").addEventListener("click", handleConfirmCancel);
 document.querySelector("#reportPlace").addEventListener("click", handleReportPlace);
 document.querySelector("#reportRestart").addEventListener("click", handleReportRestart);
 
@@ -1477,3 +1482,250 @@ navLinks.forEach(function (link) {
 document.querySelector(".brand").addEventListener("click", handleNavLinkClick);
 document.addEventListener("keydown", handleMenuKeydown);
 mobileMenuQuery.addEventListener("change", handleMenuQueryChange);
+
+// ===============================================================
+// 12주차: 재사용 UI 컴포넌트 — 아코디언 · 모달
+// HTML에 data- 속성만 붙이면 같은 함수가 같은 규칙으로 동작합니다.
+//   아코디언: data-accordion(묶음) · .accordion-trigger(질문 버튼) · data-accordion-all(모두 펼치기)
+//   모달:     data-modal-open="모달 id"(여는 버튼) · data-modal-close(닫는 버튼) · data-modal-initial-focus(처음 초점)
+// ===============================================================
+
+// ---------------------------------------------------------------
+// 아코디언
+// ---------------------------------------------------------------
+function getAccordionTriggers(accordion) {
+  return Array.from(accordion.querySelectorAll(".accordion-trigger"));
+}
+
+// 질문 하나를 펼치거나 접습니다: aria-expanded · 답 영역 hidden · is-open 스타일 · '열기/닫기' 문구를 함께 바꿉니다.
+function setAccordionItem(trigger, isOpen) {
+  const panel = document.getElementById(trigger.getAttribute("aria-controls"));
+  const state = trigger.querySelector(".accordion-state");
+
+  trigger.setAttribute("aria-expanded", String(isOpen));
+  panel.hidden = !isOpen;
+  trigger.closest(".accordion-item").classList.toggle("is-open", isOpen);
+  if (state) {
+    state.textContent = isOpen ? "닫기" : "열기";
+  }
+}
+
+// 펼친 개수 문구와 '모두 펼치기/모두 접기' 버튼 문구를 지금 상태에 맞춥니다.
+function updateAccordionSummary(accordion) {
+  const triggers = getAccordionTriggers(accordion);
+  const openCount = triggers.filter(function (trigger) {
+    return trigger.getAttribute("aria-expanded") === "true";
+  }).length;
+  const status = document.getElementById(accordion.dataset.accordionStatus);
+  const allButton = document.querySelector('[data-accordion-all="' + accordion.id + '"]');
+
+  if (status) {
+    status.textContent = "질문 " + triggers.length + "개 중 " + openCount + "개 펼침";
+  }
+  if (allButton) {
+    allButton.textContent = openCount === triggers.length ? "모두 접기" : "모두 펼치기";
+  }
+}
+
+function initAccordion(accordion) {
+  // click(질문 버튼): 누른 질문만 반대 상태로 바꿉니다. 여러 질문을 함께 펼쳐 비교할 수 있습니다.
+  accordion.addEventListener("click", function (event) {
+    const trigger = event.target.closest(".accordion-trigger");
+    if (!trigger) {
+      return;
+    }
+    setAccordionItem(trigger, trigger.getAttribute("aria-expanded") !== "true");
+    updateAccordionSummary(accordion);
+  });
+
+  // keydown(질문 버튼): ↑·↓ 이전·다음 질문, Home·End 처음·마지막 질문으로 초점 이동 (Enter·Space는 버튼 기본 동작)
+  accordion.addEventListener("keydown", function (event) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      return; // 좌우 키는 쓰지 않습니다.
+    }
+    const triggers = getAccordionTriggers(accordion);
+    const index = triggers.indexOf(event.target);
+    const nextIndex = getRovingIndex(event.key, index, triggers.length);
+    if (index === -1 || nextIndex === -1) {
+      return;
+    }
+    event.preventDefault();
+    triggers[nextIndex].focus();
+  });
+
+  updateAccordionSummary(accordion);
+}
+
+// click(모두 펼치기 / 모두 접기): 하나라도 접혀 있으면 모두 펼치고, 모두 펼쳐져 있으면 모두 접습니다.
+function handleAccordionAll(event) {
+  const accordion = document.getElementById(event.currentTarget.dataset.accordionAll);
+  const triggers = getAccordionTriggers(accordion);
+  const shouldOpen = triggers.some(function (trigger) {
+    return trigger.getAttribute("aria-expanded") !== "true";
+  });
+
+  triggers.forEach(function (trigger) {
+    setAccordionItem(trigger, shouldOpen);
+  });
+  updateAccordionSummary(accordion);
+}
+
+document.querySelectorAll("[data-accordion]").forEach(initAccordion);
+document.querySelectorAll("[data-accordion-all]").forEach(function (button) {
+  button.addEventListener("click", handleAccordionAll);
+});
+
+// ---------------------------------------------------------------
+// 모달 (dialog)
+// 열기: 연 버튼을 기억 → showModal() → 처음 초점 요소로 이동, 뒤 화면 스크롤 잠금
+// 닫기: × · 닫기 버튼 · Esc · 바깥 어두운 영역 클릭 → close() → 연 버튼으로 초점 복귀
+// ---------------------------------------------------------------
+const modalTriggers = new Map(); // 모달별로 마지막에 연 버튼
+
+const modalSkipRestore = new Set(); // 닫은 뒤 초점을 다른 곳으로 옮길 모달 (예: 신고 확정)
+
+function openModal(dialog, trigger) {
+  modalTriggers.set(dialog, trigger || document.activeElement);
+  modalSkipRestore.delete(dialog);
+  dialog.showModal();
+  document.body.classList.add("has-modal");
+
+  const firstFocus = dialog.querySelector("[data-modal-initial-focus]");
+  if (firstFocus) {
+    firstFocus.focus();
+  }
+}
+
+// restoreFocus가 false면 닫은 뒤 연 버튼으로 초점을 돌려주지 않습니다. (호출한 쪽이 초점을 직접 옮길 때)
+function closeModal(dialog, restoreFocus) {
+  if (restoreFocus === false) {
+    modalSkipRestore.add(dialog);
+  }
+  if (dialog.open) {
+    dialog.close(); // 'close' 이벤트에서 뒷정리합니다. (Esc로 닫혀도 같은 곳을 지납니다.)
+  }
+}
+
+// close: 어떤 방법으로 닫혔든(버튼 · Esc · 바깥 클릭) 스크롤 잠금을 풀고, 연 버튼으로 초점을 돌려줍니다.
+// 브라우저마다 버튼 클릭 시 초점 처리가 달라서(Safari는 클릭해도 버튼에 초점이 가지 않음) 직접 돌려줍니다.
+function handleModalClose(event) {
+  const dialog = event.currentTarget;
+  const trigger = modalTriggers.get(dialog);
+  const shouldRestore = !modalSkipRestore.has(dialog);
+
+  modalSkipRestore.delete(dialog);
+  if (!document.querySelector("dialog[open]")) {
+    document.body.classList.remove("has-modal");
+  }
+  if (shouldRestore && trigger && document.contains(trigger)) {
+    trigger.focus();
+  }
+}
+
+// keydown(모달 안 Tab): 마지막 요소에서 Tab → 첫 요소, 첫 요소에서 Shift+Tab → 마지막 요소.
+// 모달이 열린 동안 초점이 뒤 화면이나 브라우저 주소창으로 빠져나가지 않게 합니다.
+function handleModalKeydown(event) {
+  if (event.key !== "Tab") {
+    return;
+  }
+  const dialog = event.currentTarget;
+  const focusables = Array.from(dialog.querySelectorAll("button, [href], input, select, textarea"))
+    .filter(function (element) {
+      return !element.disabled && element.offsetParent !== null;
+    });
+  if (focusables.length === 0) {
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+// click(모달 안): 닫기 버튼이거나, 바깥 어두운 영역을 누르면 닫습니다.
+// 어두운 영역(::backdrop)을 눌러도 event.target은 dialog 자신이므로, 누른 위치가 상자 밖인지 좌표로 한 번 더 확인합니다.
+// (상자 안의 빈 여백을 눌렀을 때 닫히지 않게)
+function handleModalClick(event) {
+  const dialog = event.currentTarget;
+  const box = dialog.getBoundingClientRect();
+  const isOutside = event.clientX < box.left || event.clientX > box.right
+    || event.clientY < box.top || event.clientY > box.bottom;
+
+  if (event.target.closest("[data-modal-close]") || (event.target === dialog && isOutside)) {
+    closeModal(dialog);
+  }
+}
+
+// 보관 장소 상세 데이터: 버튼의 data-place 값으로 한 건을 골라 모달 내용을 만듭니다.
+const placeDetails = {
+  center: {
+    title: "학생회관 1층 학생지원센터",
+    rows: [
+      ["위치", "학생회관 정문으로 들어와 오른쪽 첫 번째 창구"],
+      ["운영 시간", "평일 09:00 ~ 18:00 (점심시간 12:00 ~ 13:00)"],
+      ["보관 물건", "신분증·지갑·카드·전자기기 등 중요한 물건, 단과대학에서 옮겨 온 물건"],
+      ["보관 기간", "30일"]
+    ],
+    note: "신분증이나 지갑을 찾을 때는 본인 확인을 위해 학생증을 꼭 가져와 주세요."
+  },
+  library: {
+    title: "중앙도서관 1층 안내데스크",
+    rows: [
+      ["위치", "중앙도서관 1층 출입 게이트 바로 옆"],
+      ["운영 시간", "매일 09:00 ~ 22:00 (시험 기간에는 24:00까지)"],
+      ["보관 물건", "열람실·자료실에서 주운 책·필기구·충전기·우산 등"],
+      ["보관 기간", "30일"]
+    ],
+    note: "중요한 물건은 다음 날 학생지원센터로 옮겨 보관합니다."
+  },
+  college: {
+    title: "각 단과대학 행정실",
+    rows: [
+      ["위치", "각 단과대학 건물 1층 행정실"],
+      ["운영 시간", "평일 09:00 ~ 17:00"],
+      ["보관 물건", "그 건물 강의실·복도에서 주운 물건"],
+      ["보관 기간", "7일 (이후 학생지원센터로 옮김)"]
+    ],
+    note: "7일이 지났다면 학생회관 1층 학생지원센터에 문의해 주세요."
+  }
+};
+
+const placeModal = document.querySelector("#placeModal");
+
+function renderPlaceModal(placeKey) {
+  const place = placeDetails[placeKey];
+  const info = document.querySelector("#placeModalInfo");
+
+  document.querySelector("#placeModalTitle").textContent = place.title;
+  document.querySelector("#placeModalNote").textContent = place.note;
+  info.textContent = "";
+  place.rows.forEach(function (row) {
+    info.append(createElement("dt", "", row[0]), createElement("dd", "", row[1]));
+  });
+}
+
+// click(data-modal-open 버튼): 문서 전체에 한 번만 연결해, 나중에 추가되는 버튼도 같은 방식으로 모달을 엽니다.
+function handleModalOpenClick(event) {
+  const trigger = event.target.closest("[data-modal-open]");
+  if (!trigger) {
+    return;
+  }
+  const dialog = document.getElementById(trigger.dataset.modalOpen);
+  if (dialog === placeModal) {
+    renderPlaceModal(trigger.dataset.place);
+  }
+  openModal(dialog, trigger);
+}
+
+document.querySelectorAll("dialog.modal").forEach(function (dialog) {
+  dialog.addEventListener("close", handleModalClose);
+  dialog.addEventListener("click", handleModalClick);
+  dialog.addEventListener("keydown", handleModalKeydown);
+});
+document.addEventListener("click", handleModalOpenClick);

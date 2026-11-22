@@ -9,11 +9,35 @@
 :root {
   --focus: #4f46e5;
   --focus-danger: #b42318;
+
+  /* 12주차 디자인 토큰: 색 이름이 아니라 "화면에서 맡는 역할"로 이름을 붙여, 컴포넌트가 같은 값을 공유합니다. */
+  --primary: #4f46e5;        /* 주요 행동 · 선택 */
+  --primary-strong: #4038a5; /* 진한 강조 글자 */
+  --primary-soft: #ebe9ff;   /* 선택된 항목 배경 · hover */
+  --ink: #292a31;            /* 본문 글자 */
+  --muted: #5e6272;          /* 보조 글자 (흰 배경 6.06 : 1) */
+  --line: #d7d4f6;           /* 카드 경계선 */
+  --surface: #fff;           /* 카드 · 모달 배경 */
+  --surface-soft: #f4f3ff;   /* 묶음 영역 배경 */
+  --radius: 12px;
+  --control-height: 44px;    /* 버튼 · 질문 줄의 최소 높이 (누르기 쉬운 크기) */
+  --shadow: 0 18px 48px rgba(35, 24, 49, 0.18);
 }
 
+/* 어두운 화면: 같은 토큰 이름에 어두운 값만 바꿔 넣으면 컴포넌트가 함께 바뀝니다. */
 body.dark {
   --focus: #b9b5ff;
   --focus-danger: #ff9c92;
+
+  --primary: #b9b5ff;
+  --primary-strong: #b9b5ff;
+  --primary-soft: #3a3850;
+  --ink: #f4f4f8;
+  --muted: #d8d8e2;
+  --line: #50515f;
+  --surface: #20212a;
+  --surface-soft: #2d2e38;
+  --shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
 }
 
 /* 11주차: 고정 메뉴 막대 아래로 초점·이동 위치를 내려, Tab으로 옮긴 요소가 메뉴에 가려지지 않게 합니다.
@@ -763,19 +787,7 @@ input[type="email"].is-invalid {
   overflow-wrap: anywhere;
 }
 
-/* 확정 팝업 */
-.report-confirm {
-  width: calc(100% - 32px);
-  max-width: 420px;
-  padding: 24px;
-  border: 0;
-  border-radius: 12px;
-  color: #292a31;
-}
-
-.report-confirm::backdrop {
-  background-color: rgba(35, 24, 49, 0.6);
-}
+/* 확정 팝업 → 12주차: 모든 모달이 같이 쓰는 기본 클래스(.modal)로 정리했습니다. (아래 12주차 부분) */
 
 /* ---------------------------------------------------------------
    9주차: 폼 UI와 입력 경험 (필수 표시 · 입력 중 상태 · 조건부 입력 · 제출 상태)
@@ -1325,7 +1337,6 @@ body.dark #subscribe-message {
 /* 7주차 신고 흐름의 어두운 화면 */
 body.dark .report-step,
 body.dark .report-summary,
-body.dark .report-confirm,
 body.dark .secondary-button,
 body.dark .report-field select,
 body.dark .report-field input[type="date"] {
@@ -1753,5 +1764,243 @@ body.dark .service-figure figcaption {
   *::after {
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------
+   12주차: 재사용 UI 컴포넌트 (토큰 → 기본 클래스 → 상태 선택자)
+   --------------------------------------------------------------- */
+
+/* 공통 모달: 신고 확정 팝업과 보관 장소 상세가 같은 크기·여백·그림자를 씁니다. */
+.modal {
+  width: calc(100% - 32px);
+  max-width: 440px;
+  max-height: calc(100vh - 48px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+  background-color: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.modal::backdrop {
+  background-color: rgba(35, 24, 49, 0.6);
+}
+
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.modal-header h3 {
+  margin: 0;
+  padding-top: 8px;
+}
+
+.modal-info {
+  border: 1px solid var(--line);
+  background-color: var(--surface-soft);
+}
+
+/* 모달이 열려 있는 동안 뒤 화면이 스크롤되지 않게 합니다. */
+body.has-modal {
+  overflow: hidden;
+}
+
+/* 아이콘만 있는 버튼(×): 보이는 글자가 없으므로 HTML의 aria-label로 이름을 붙입니다. */
+.icon-button {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 24px;
+  line-height: 1;
+  background-color: var(--surface);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background-color: var(--primary-soft);
+}
+
+/* 보관 장소 목록: 이름 · 시간 오른쪽에 상세 보기 버튼 */
+.place-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.place-detail-button {
+  min-height: var(--control-height);
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
+/* 아코디언(자주 묻는 질문) */
+.faq {
+  margin-top: 32px;
+}
+
+.faq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.faq-head h3 {
+  margin: 0;
+}
+
+.accordion-all {
+  min-height: var(--control-height);
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
+.accordion-status {
+  margin: 8px 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.accordion {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background-color: var(--surface);
+}
+
+.accordion-item + .accordion-item {
+  border-top: 1px solid var(--line);
+}
+
+.accordion-heading {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* 질문 버튼(기본 클래스): 한 줄 전체가 버튼이라 어디를 눌러도 열리고 닫힙니다. */
+.accordion-trigger {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 0;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  background-color: transparent;
+  cursor: pointer;
+}
+
+.accordion-trigger:hover {
+  background-color: var(--primary-soft);
+}
+
+/* 키보드 초점은 둥근 묶음 안에서도 잘리지 않게 안쪽에 그립니다. */
+.accordion-trigger:focus-visible {
+  outline-offset: -3px;
+}
+
+/* 아이콘: 닫힘 +, 열림 − (화면에만 보이는 장식)
+   "/ """ 는 대체 텍스트를 비워 화면 낭독기가 "플러스"라고 읽지 않게 합니다. 상태는 aria-expanded로 읽힙니다. */
+.accordion-trigger::before {
+  content: "+";
+  content: "+" / "";
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--primary-strong);
+  font-size: 20px;
+  line-height: 1;
+  background-color: var(--primary-soft);
+}
+
+.accordion-question {
+  flex: 1;
+}
+
+/* 상태 문구: '열기' / '닫기' — 색만이 아니라 글자로도 현재 상태를 보여 줍니다. */
+.accordion-state {
+  flex-shrink: 0;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* 상태 선택자: 펼친 질문은 aria-expanded="true" — 아이콘 −, 왼쪽 막대, 배경색 */
+.accordion-trigger[aria-expanded="true"] {
+  color: var(--primary-strong);
+  background-color: var(--surface-soft);
+  box-shadow: inset 4px 0 0 var(--primary);
+}
+
+.accordion-trigger[aria-expanded="true"]::before {
+  content: "−";
+  content: "−" / "";
+  color: #fff;
+  background-color: var(--primary);
+}
+
+body.dark .accordion-trigger[aria-expanded="true"]::before {
+  color: #20212a;
+}
+
+.accordion-trigger[aria-expanded="true"] .accordion-state {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.accordion-panel {
+  padding: 0 16px 16px 56px;
+  background-color: var(--surface-soft);
+}
+
+.accordion-panel[hidden] {
+  display: none;
+}
+
+.accordion-panel p {
+  margin: 0;
+}
+
+body.dark .accordion-panel a {
+  color: #b9b5ff;
+}
+
+@media (max-width: 768px) {
+  .accordion-panel {
+    padding-left: 16px;
+  }
+
+  .accordion-all,
+  .place-detail-button {
+    width: 100%;
+  }
+
+  .modal {
+    padding: 20px 16px;
   }
 }

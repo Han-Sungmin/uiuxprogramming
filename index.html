@@ -17,6 +17,7 @@
   9주차: 분실물 신고 단계를 하나의 form으로 묶어 조건부 입력 · 입력 중 피드백 · submit 검사 · 접수 중/완료/실패 처리를 추가
   10주차: 고정 메뉴(nav·ul·li) · 현재 위치 표시(aria-current) · 신고 내역 상태 필터(aria-pressed) · 모바일 메뉴(aria-expanded)를 추가
   11주차: 웹 접근성 — 색 대비 · 색 외 상태 표시 · 이미지 대체 텍스트 · 버튼 이름 · 본문 바로가기 · 초점 표시 · 탭 방향키 · 탭 제목
+  12주차: 재사용 UI 컴포넌트 — 탭(data-tabs) · 아코디언(data-accordion, 자주 묻는 질문) · 모달(data-modal-open / data-modal-close, 보관 장소 상세 · 신고 확정)
   완료 조건: 신고 내용을 확인·확정해 신고 번호가 적힌 완료 화면에 도달하고 다음 행동을 알 수 있다
   정보 순서: 서비스 소개 → 주요 기능 → 이용 방법 → 분실물 신고 → 내 신고 내역 → 알림 받기
   -->
@@ -104,7 +105,8 @@
 
       <!-- 6주차 탭: 각 버튼의 data-target(#선택자)과 패널의 id를 맞춰 연결합니다.
            11주차: 선택된 탭만 Tab 순서에 두고(tabindex="0"), 나머지는 tabindex="-1" — 방향키(←·→·Home·End)로 이동합니다. -->
-      <div class="tabs" role="tablist" aria-label="상황별 이용 방법">
+      <!-- 12주차: data-tabs가 붙은 탭 목록은 script.js의 initTabs()가 같은 규칙으로 동작시킵니다. (탭 ↔ 패널 연결은 aria-controls) -->
+      <div class="tabs" role="tablist" aria-label="상황별 이용 방법" data-tabs>
         <button id="tab-lost" class="tab is-active" type="button" role="tab"
           aria-selected="true" aria-controls="panel-lost" data-target="#panel-lost">물건을 잃어버렸어요</button>
         <button id="tab-found" class="tab" type="button" role="tab"
@@ -134,12 +136,95 @@
 
       <div id="panel-place" class="panel" role="tabpanel" aria-labelledby="tab-place" tabindex="0" hidden>
         <h3>습득물 보관 장소</h3>
+        <!-- 12주차 모달: 세 버튼이 하나의 모달(#placeModal)을 열고, data-place 값으로 내용을 채웁니다. -->
         <ul class="place-list">
-          <li><strong>학생회관 1층 학생지원센터</strong> 평일 09:00 ~ 18:00</li>
-          <li><strong>중앙도서관 1층 안내데스크</strong> 매일 09:00 ~ 22:00</li>
-          <li><strong>각 단과대학 행정실</strong> 평일 09:00 ~ 17:00</li>
+          <li>
+            <span class="place-name"><strong>학생회관 1층 학생지원센터</strong> 평일 09:00 ~ 18:00</span>
+            <button class="secondary-button place-detail-button" type="button" data-modal-open="placeModal" data-place="center"
+              aria-haspopup="dialog" aria-label="학생회관 1층 학생지원센터 위치·보관 물건 보기">위치·보관 물건 보기</button>
+          </li>
+          <li>
+            <span class="place-name"><strong>중앙도서관 1층 안내데스크</strong> 매일 09:00 ~ 22:00</span>
+            <button class="secondary-button place-detail-button" type="button" data-modal-open="placeModal" data-place="library"
+              aria-haspopup="dialog" aria-label="중앙도서관 1층 안내데스크 위치·보관 물건 보기">위치·보관 물건 보기</button>
+          </li>
+          <li>
+            <span class="place-name"><strong>각 단과대학 행정실</strong> 평일 09:00 ~ 17:00</span>
+            <button class="secondary-button place-detail-button" type="button" data-modal-open="placeModal" data-place="college"
+              aria-haspopup="dialog" aria-label="각 단과대학 행정실 위치·보관 물건 보기">위치·보관 물건 보기</button>
+          </li>
         </ul>
         <p class="panel-note">신분증·지갑·전자기기처럼 중요한 물건은 학생지원센터에서 따로 보관합니다.</p>
+      </div>
+
+      <!-- 12주차 아코디언: 질문 버튼을 누르면 답이 펼쳐지고 접힙니다.
+           data-accordion이 붙은 묶음은 script.js의 initAccordion()이 같은 규칙으로 동작시킵니다.
+           버튼(aria-expanded · aria-controls) ↔ 답 영역(id · hidden)을 연결합니다. -->
+      <div class="faq">
+        <div class="faq-head">
+          <h3 id="faqTitle">자주 묻는 질문</h3>
+          <button class="secondary-button accordion-all" type="button" data-accordion-all="faqAccordion"
+            aria-controls="faq-panel-1 faq-panel-2 faq-panel-3 faq-panel-4 faq-panel-5">모두 펼치기</button>
+        </div>
+        <p id="faqStatus" class="accordion-status">질문 5개 중 0개 펼침</p>
+        <div id="faqAccordion" class="accordion" role="group" aria-labelledby="faqTitle"
+          data-accordion data-accordion-status="faqStatus">
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button class="accordion-trigger" id="faq-btn-1" type="button" aria-expanded="false" aria-controls="faq-panel-1">
+                <span class="accordion-question">습득물은 얼마 동안 보관하나요?</span>
+                <span class="accordion-state" aria-hidden="true">열기</span>
+              </button>
+            </h4>
+            <div id="faq-panel-1" class="accordion-panel" role="region" aria-labelledby="faq-btn-1" hidden>
+              <p>각 보관 장소에서 30일 동안 보관합니다. 단과대학 행정실에 맡겨진 물건은 7일 뒤 학생지원센터로 옮겨 이어서 보관합니다.</p>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button class="accordion-trigger" id="faq-btn-2" type="button" aria-expanded="false" aria-controls="faq-panel-2">
+                <span class="accordion-question">물건을 찾으러 갈 때 무엇을 가져가야 하나요?</span>
+                <span class="accordion-state" aria-hidden="true">열기</span>
+              </button>
+            </h4>
+            <div id="faq-panel-2" class="accordion-panel" role="region" aria-labelledby="faq-btn-2" hidden>
+              <p>학생증(또는 신분증)과 <a href="#history">내 신고 내역</a>의 신고 번호(예: LF-001)를 알려 주세요. 물건 특징을 함께 말하면 더 빨리 확인할 수 있습니다.</p>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button class="accordion-trigger" id="faq-btn-3" type="button" aria-expanded="false" aria-controls="faq-panel-3">
+                <span class="accordion-question">지갑이나 신분증을 주웠어요. 어디에 맡기나요?</span>
+                <span class="accordion-state" aria-hidden="true">열기</span>
+              </button>
+            </h4>
+            <div id="faq-panel-3" class="accordion-panel" role="region" aria-labelledby="faq-btn-3" hidden>
+              <p>신분증·지갑·카드처럼 중요한 물건은 가까운 곳보다 <strong>학생회관 1층 학생지원센터</strong>에 맡겨 주세요. 따로 잠금 보관합니다.</p>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button class="accordion-trigger" id="faq-btn-4" type="button" aria-expanded="false" aria-controls="faq-panel-4">
+                <span class="accordion-question">다른 기기에서는 내 신고 내역이 보이지 않아요.</span>
+                <span class="accordion-state" aria-hidden="true">열기</span>
+              </button>
+            </h4>
+            <div id="faq-panel-4" class="accordion-panel" role="region" aria-labelledby="faq-btn-4" hidden>
+              <p>신고 내역은 신고한 브라우저에만 저장됩니다. 다른 기기에서는 보이지 않으니, 완료 화면의 신고 번호를 메모해 두세요.</p>
+            </div>
+          </div>
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button class="accordion-trigger" id="faq-btn-5" type="button" aria-expanded="false" aria-controls="faq-panel-5">
+                <span class="accordion-question">신고를 잘못 했거나 물건을 찾았어요.</span>
+                <span class="accordion-state" aria-hidden="true">열기</span>
+              </button>
+            </h4>
+            <div id="faq-panel-5" class="accordion-panel" role="region" aria-labelledby="faq-btn-5" hidden>
+              <p><a href="#history">내 신고 내역</a>에서 해당 신고의 <strong>신고 취소</strong>를 누르고 이유를 고르면 취소됩니다. 취소한 신고는 습득 알림을 보내지 않습니다.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -309,12 +394,13 @@
         </section>
 
         <!-- 확정 팝업: '다시 확인하기'는 값을 유지한 채 확인 화면으로 돌아갑니다.
-             '신고 확정'은 이 form의 submit 버튼입니다. -->
-        <dialog id="reportConfirm" class="report-confirm" aria-labelledby="reportConfirmTitle">
+             '신고 확정'은 이 form의 submit 버튼입니다.
+             12주차: 공통 모달(.modal · openModal/closeModal)로 바꿔 보관 장소 상세 모달과 같은 규칙으로 열고 닫습니다. -->
+        <dialog id="reportConfirm" class="modal" aria-labelledby="reportConfirmTitle">
           <h3 id="reportConfirmTitle">이 내용으로 분실물을 신고할까요?</h3>
           <p>신고하면 신고 번호가 발급되고 완료 화면으로 이동합니다.</p>
           <div class="step-actions">
-            <button id="confirmCancel" class="secondary-button" type="button">다시 확인하기</button>
+            <button id="confirmCancel" class="secondary-button" type="button" data-modal-close>다시 확인하기</button>
             <button id="confirmSubmit" class="primary-button" type="submit">신고 확정</button>
           </div>
         </dialog>
@@ -418,6 +504,20 @@
       </p>
     </section>
   </main>
+
+  <!-- 12주차 공통 모달: 보관 장소 상세. 제목과 내용은 script.js의 placeDetails 데이터로 채웁니다.
+       닫기: × 버튼 · 확인 버튼 · Esc · 바깥 어두운 영역 클릭 → 연 버튼으로 초점이 돌아갑니다. -->
+  <dialog id="placeModal" class="modal" aria-labelledby="placeModalTitle" aria-describedby="placeModalNote">
+    <div class="modal-header">
+      <h3 id="placeModalTitle">보관 장소</h3>
+      <button class="icon-button" type="button" data-modal-close aria-label="보관 장소 상세 닫기"><span aria-hidden="true">×</span></button>
+    </div>
+    <dl id="placeModalInfo" class="report-summary modal-info"></dl>
+    <p id="placeModalNote" class="field-help"></p>
+    <div class="step-actions">
+      <button class="primary-button" type="button" data-modal-close data-modal-initial-focus>확인했어요</button>
+    </div>
+  </dialog>
 
   <footer class="site-footer">
     <p>&copy; 2026 캠퍼스 분실물 찾기</p>
