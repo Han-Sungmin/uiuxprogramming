@@ -3,6 +3,25 @@
   box-sizing: border-box;
 }
 
+/* 11주차: 초점 표시 색을 한곳에서 관리합니다.
+   예전 연보라 외곽선(#b9b4ef)은 흰 배경과 대비가 1.94 : 1이라 잘 보이지 않았습니다.
+   #4f46e5는 흰 배경에서 6.29 : 1, 어두운 화면의 #b9b5ff는 7.13 : 1로 기준(3 : 1)을 넘습니다. */
+:root {
+  --focus: #4f46e5;
+  --focus-danger: #b42318;
+}
+
+body.dark {
+  --focus: #b9b5ff;
+  --focus-danger: #ff9c92;
+}
+
+/* 11주차: 고정 메뉴 막대 아래로 초점·이동 위치를 내려, Tab으로 옮긴 요소가 메뉴에 가려지지 않게 합니다.
+   (10주차의 section scroll-margin-top을 대신하며, 링크 이동과 키보드 초점 이동 모두에 적용됩니다.) */
+html {
+  scroll-padding-top: 88px;
+}
+
 /* 페이지 전체의 기본 글자와 배경을 정합니다. */
 body {
   margin: 0;
@@ -35,6 +54,40 @@ h2 {
 h3 {
   margin-bottom: 10px;
   font-size: 20px;
+}
+
+/* 11주차: 본문 바로가기 — 평소에는 화면 위로 숨겨 두고, Tab으로 초점을 받으면 왼쪽 위에 나타납니다.
+   고정 메뉴 막대(z-index 20)보다 위에 보이도록 z-index를 더 크게 둡니다. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  padding: 10px 14px;
+  border: 2px solid #4f46e5;
+  border-radius: 8px;
+  color: #292a31;
+  font-weight: 700;
+  text-decoration: none;
+  background-color: #fff;
+  transform: translateY(-160%);
+}
+
+.skip-link:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  transform: translateY(0);
+}
+
+/* 바로가기로 도착한 main은 영역 전체에 외곽선을 그리지 않습니다. (main 안의 다음 Tab 대상부터 초점 표시) */
+main:focus {
+  outline: none;
+}
+
+/* 11주차: 모든 조작 요소의 키보드 초점을 같은 진한 외곽선으로 표시합니다. */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
 }
 
 /* 주요 영역의 폭과 좌우 여백을 맞춥니다. 화면이 좁아지면 함께 줄어듭니다. */
@@ -87,8 +140,8 @@ main,
   background-color: #ebe9ff;
 }
 
-.theme-button:focus {
-  outline: 3px solid #b9b4ef;
+.theme-button:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -122,7 +175,7 @@ main,
 }
 
 .brand:focus-visible {
-  outline: 3px solid #b9b4ef;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -163,7 +216,7 @@ main,
 }
 
 .site-nav a:focus-visible {
-  outline: 3px solid #b9b4ef;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -174,10 +227,8 @@ main,
   box-shadow: inset 0 -3px 0 #4f46e5;
 }
 
-/* 고정 메뉴 막대에 section 제목이 가려지지 않도록 이동 위치를 아래로 내립니다. */
-main section[id] {
-  scroll-margin-top: 80px;
-}
+/* 고정 메뉴 막대에 section 제목이 가려지지 않도록 이동 위치를 아래로 내립니다.
+   → 11주차: 맨 위 html의 scroll-padding-top으로 옮겼습니다. (키보드 초점 이동에도 적용) */
 
 /* 각 section을 하나의 카드 영역으로 구분합니다. */
 .content-section {
@@ -271,8 +322,8 @@ main section[id] {
   background-color: #4f46e5;
 }
 
-.tab:focus {
-  outline: 3px solid #b9b4ef;
+.tab:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -401,7 +452,7 @@ input[type="text"] {
   width: 100%;
   margin-top: 8px;
   padding: 12px 14px;
-  border: 1px solid #bfc1d1;
+  border: 1px solid #7d7f95; /* 11주차: 입력칸 경계 대비 1.79 → 3.93 : 1 */
   border-radius: 8px;
   font: inherit;
   transition: border-color 0.2s ease, outline-color 0.2s ease;
@@ -410,7 +461,7 @@ input[type="text"] {
 input[type="email"]:focus,
 input[type="text"]:focus {
   border-color: #4f46e5;
-  outline: 3px solid #d9d6ff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -430,8 +481,8 @@ input[type="text"]:focus {
   background-color: #4038a5;
 }
 
-.primary-button:focus {
-  outline: 3px solid #b9b4ef;
+.primary-button:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -472,14 +523,17 @@ input[type="text"]:focus {
 
 input[type="email"].is-invalid {
   border-color: #b42318;
-  outline-color: #f6c8c3;
+  outline-color: var(--focus-danger);
 }
 
-/* 신청이 끝나 비활성화된 버튼은 회색으로 바꿉니다. */
+/* 신청이 끝나 비활성화된 버튼은 회색으로 바꿉니다.
+   11주차: 비활성 버튼의 문구("수신 동의 후 신청 가능")도 읽어야 하는 정보라
+   흰 글자 + 회색 배경(2.52 : 1) → 진회색 글자 + 연회색 배경(7.69 : 1)과 점선 테두리로 바꿨습니다. */
 .primary-button:disabled,
 .primary-button:disabled:hover {
-  color: #f6f6fb;
-  background-color: #9a9cad;
+  border: 1px dashed #7d7f95;
+  color: #3d3f4d;
+  background-color: #dcdde5;
   cursor: not-allowed;
   transform: none;
 }
@@ -525,6 +579,11 @@ input[type="email"].is-invalid {
 .report-progress li.is-current {
   border-bottom-color: #4f46e5;
   color: #4f46e5;
+}
+
+/* 11주차: 지금 단계는 색만이 아니라 ▶ 기호로도 구분합니다. (지난 단계는 ✓) */
+.report-progress li.is-current::before {
+  content: "▶ " counter(report-step) ". ";
 }
 
 .report-progress li.is-done {
@@ -612,7 +671,7 @@ input[type="email"].is-invalid {
   width: 100%;
   margin-top: 8px;
   padding: 12px 14px;
-  border: 1px solid #bfc1d1;
+  border: 1px solid #7d7f95; /* 11주차: 입력칸 경계 대비 1.79 → 3.93 : 1 */
   border-radius: 8px;
   font: inherit;
   background-color: #fff;
@@ -621,7 +680,7 @@ input[type="email"].is-invalid {
 .report-field select:focus,
 .report-field input[type="date"]:focus {
   border-color: #4f46e5;
-  outline: 3px solid #d9d6ff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -629,7 +688,7 @@ input[type="email"].is-invalid {
 .report-field .has-error,
 .report-field input.has-error {
   border-color: #b42318;
-  outline-color: #f6c8c3;
+  outline-color: var(--focus-danger);
 }
 
 .contact-field.has-error .radio-row {
@@ -659,8 +718,8 @@ input[type="email"].is-invalid {
   background-color: #ebe9ff;
 }
 
-.secondary-button:focus {
-  outline: 3px solid #b9b4ef;
+.secondary-button:focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
@@ -779,11 +838,11 @@ input[type="email"].is-invalid {
 
 /* 조건 충족(성공): 초록 테두리 + '✓' + 문구 */
 .report-field.is-valid input:not(.has-error) {
-  border-color: #16805d;
+  border-color: #11704f;
 }
 
 .field-status.is-valid {
-  color: #16805d;
+  color: #11704f;
   font-weight: 700;
 }
 
@@ -804,7 +863,7 @@ input[type="email"].is-invalid {
 .report-flow input:focus-visible,
 .report-flow select:focus-visible,
 .report-flow button:focus-visible {
-  outline: 3px solid #89a7ff;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -943,7 +1002,7 @@ input[type="email"].is-invalid {
 }
 
 .filter-button:focus-visible {
-  outline: 3px solid #b9b4ef;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -1016,6 +1075,12 @@ input[type="email"].is-invalid {
 
 .history-notice:empty {
   display: none;
+}
+
+/* 11주차: 결과 안내를 초록색만이 아니라 ✓ 기호로도 구분합니다. */
+.history-notice::before,
+.agree-message.is-ready::before {
+  content: "✓ ";
 }
 
 .history-list {
@@ -1127,8 +1192,8 @@ input[type="email"].is-invalid {
   background-color: #b42318;
 }
 
-.danger-button:focus {
-  outline: 3px solid #f6c8c3;
+.danger-button:focus-visible {
+  outline: 3px solid var(--focus-danger);
   outline-offset: 3px;
 }
 
@@ -1581,7 +1646,7 @@ body.dark #subscribe-message.is-info { color: #4038a5; }
   }
 
   .menu-toggle:focus-visible {
-    outline: 3px solid #b9b4ef;
+    outline: 3px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -1616,8 +1681,8 @@ body.dark #subscribe-message.is-info { color: #4038a5; }
     box-shadow: inset 4px 0 0 #b9b5ff;
   }
 
-  main section[id] {
-    scroll-margin-top: 72px;
+  html {
+    scroll-padding-top: 80px;
   }
 }
 
@@ -1625,5 +1690,68 @@ body.dark #subscribe-message.is-info { color: #4038a5; }
   .filter-button {
     flex: 1 1 auto;
     justify-content: center;
+  }
+}
+
+/* ---------------------------------------------------------------
+   11주차: 웹 접근성
+   --------------------------------------------------------------- */
+
+/* 현재 선택: 색 + 굵기 + 밑줄로 구분합니다.
+   클래스가 아니라 읽히는 상태값(aria-current · aria-pressed · aria-selected)에 스타일을 걸어,
+   보이는 선택 표시와 화면 낭독기가 읽는 상태가 항상 같게 합니다. */
+.site-nav a[aria-current="page"],
+.filter-button[aria-pressed="true"],
+.tab[aria-selected="true"] {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
+/* 서비스 소개 그림과 화면에 보이는 설명(figcaption) */
+.service-figure {
+  width: 100%;
+  max-width: 320px;
+  margin: 0;
+}
+
+.service-figure .service-image {
+  max-width: 100%;
+}
+
+.service-figure figcaption {
+  margin-top: 8px;
+  color: #5e6272;
+  font-size: 14px;
+}
+
+/* 어두운 화면: 본문 링크가 브라우저 기본 파란색(#0000ee, 1.9 : 1)으로 남아 있어 밝은 보라로 바꿉니다. (7.13 : 1) */
+body.dark .steps-list a,
+body.dark .skip-link {
+  color: #b9b5ff;
+}
+
+body.dark .skip-link {
+  border-color: #b9b5ff;
+  background-color: #20212a;
+}
+
+body.dark .service-figure figcaption {
+  color: #d8d8e2;
+}
+
+@media (max-width: 768px) {
+  .service-figure {
+    max-width: 100%;
+  }
+}
+
+/* 운영체제의 "동작 줄이기"를 켠 사용자에게는 전환 효과와 부드러운 스크롤을 끕니다. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }

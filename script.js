@@ -5,6 +5,7 @@
 // 9주차: 분실물 신고를 하나의 form으로 묶어 조건부 입력 · 입력 중 피드백 · submit 검사 · 접수 중/완료/실패 처리를 추가하고,
 //        신고 내역을 브라우저 저장 공간(localStorage)에 저장합니다.
 // 10주차: 고정 메뉴의 현재 위치 표시(aria-current) · 신고 내역 상태 필터(aria-pressed) · 모바일 메뉴(aria-expanded)를 추가합니다.
+// 11주차: 웹 접근성 — 탭 방향키 이동 · 메뉴에 맞춘 브라우저 탭 제목 · 신고별 버튼 이름 · 알림 신청 오류 연결 · 동작 줄이기 설정 존중
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -36,8 +37,8 @@ let isSubmitted = false; // 방금 신청이 완료됐는지 여부
 function handleThemeClick() {
   const isDark = document.body.classList.toggle("dark");
 
+  // 11주차: 문구가 "누르면 바뀔 화면"을 알려 주므로 aria-pressed는 쓰지 않습니다.
   themeButton.textContent = isDark ? "밝은 화면으로 보기" : "어두운 화면으로 보기";
-  themeButton.setAttribute("aria-pressed", String(isDark));
 }
 
 // ---------------------------------------------------------------
@@ -56,18 +57,24 @@ function updateSubscribeButton() {
   }
 }
 
+// 11주차: 결과를 색만으로 구분하지 않도록 문구 앞에 기호와 머리말을 붙입니다.
+const messagePrefix = { success: "✓ 신청 완료: ", error: "! 확인 필요: ", info: "ℹ 안내: " };
+
 // 안내 문구와 스타일을 한 번에 바꾸는 함수입니다.
 // type: "success" | "error" | "info"
 function showMessage(text, type) {
-  subscribeMessage.textContent = text;
+  subscribeMessage.textContent = messagePrefix[type] + text;
   subscribeMessage.classList.remove("is-success", "is-error", "is-info");
   subscribeMessage.classList.add("is-" + type);
 
   // 입력값이 잘못됐을 때는 입력창도 빨간 테두리로 표시합니다.
+  // 11주차: 빨간 테두리와 함께 aria-invalid로도 오류 상태를 알립니다. (안내 문구는 aria-describedby로 연결됨)
   if (type === "error") {
     emailInput.classList.add("is-invalid");
+    emailInput.setAttribute("aria-invalid", "true");
   } else {
     emailInput.classList.remove("is-invalid");
+    emailInput.removeAttribute("aria-invalid");
   }
 }
 
@@ -76,6 +83,7 @@ function resetMessage() {
   subscribeMessage.textContent = defaultSubscribeText;
   subscribeMessage.classList.remove("is-success", "is-error", "is-info");
   emailInput.classList.remove("is-invalid");
+  emailInput.removeAttribute("aria-invalid");
 }
 
 // ---------------------------------------------------------------
@@ -162,6 +170,7 @@ function resetTabsAndPanels() {
   tabs.forEach(function (tab) {
     tab.classList.remove("is-active");
     tab.setAttribute("aria-selected", "false");
+    tab.tabIndex = -1; // 11주차: 선택되지 않은 탭은 Tab 순서에서 뺍니다.
   });
   panels.forEach(function (panel) {
     panel.classList.remove("is-active");
@@ -175,6 +184,7 @@ function activateTab(clickedTab) {
 
   clickedTab.classList.add("is-active");
   clickedTab.setAttribute("aria-selected", "true");
+  clickedTab.tabIndex = 0;
   targetPanel.classList.add("is-active");
   targetPanel.hidden = false;
 }
@@ -182,6 +192,32 @@ function activateTab(clickedTab) {
 function handleTabClick(event) {
   resetTabsAndPanels();
   activateTab(event.currentTarget);
+}
+
+// 11주차 keydown(탭 목록): ←·→로 이전·다음 탭, Home·End로 처음·마지막 탭을 선택하고 초점도 옮깁니다.
+// 선택된 탭 하나만 Tab 순서에 있으므로, Tab 한 번이면 탭 목록을 지나 패널로 이동합니다.
+function handleTabKeydown(event) {
+  const tabList = Array.from(tabs);
+  const index = tabList.indexOf(event.currentTarget);
+  let nextIndex = -1;
+
+  if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+    nextIndex = (index + 1) % tabList.length;
+  } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+    nextIndex = (index - 1 + tabList.length) % tabList.length;
+  } else if (event.key === "Home") {
+    nextIndex = 0;
+  } else if (event.key === "End") {
+    nextIndex = tabList.length - 1;
+  }
+  if (nextIndex === -1) {
+    return;
+  }
+
+  event.preventDefault(); // 방향키로 화면이 스크롤되지 않게 막습니다.
+  resetTabsAndPanels();
+  activateTab(tabList[nextIndex]);
+  tabList[nextIndex].focus();
 }
 
 // 이벤트와 함수를 연결합니다.
@@ -192,6 +228,7 @@ keywordInput.addEventListener("input", handleKeywordInput);
 agreeCheck.addEventListener("change", handleAgreeChange);
 tabs.forEach(function (tab) {
   tab.addEventListener("click", handleTabClick);
+  tab.addEventListener("keydown", handleTabKeydown);
 });
 
 // ===============================================================
@@ -904,6 +941,9 @@ function createElement(tag, className, text) {
 function createActionButton(text, className, action, number) {
   const button = createElement("button", className, text);
   button.type = "button";
+  // 11주차: 카드마다 같은 "자세히 보기"·"신고 취소"가 반복되므로, 읽히는 이름에 신고 번호를 붙여 어느 신고의 버튼인지 알립니다.
+  // 예: "LF-001 신고 자세히 보기", "LF-001 신고 취소" (보이는 문구가 이름 안에 그대로 들어 있어 음성 명령으로도 누를 수 있습니다.)
+  button.setAttribute("aria-label", number + " " + (text.indexOf("신고") === 0 ? text : "신고 " + text));
   button.dataset.action = action;
   button.dataset.number = number;
   return button;
@@ -1045,7 +1085,7 @@ function renderHistory() {
     const isActive = button.dataset.filter === appliedStatus;
     button.classList.toggle("is-active", isActive);
     button.setAttribute("aria-pressed", String(isActive));
-    button.querySelector(".filter-count").textContent = counts[button.dataset.filter];
+    button.querySelector(".filter-count").textContent = counts[button.dataset.filter] + "건";
   });
 
   historyList.textContent = "";
@@ -1267,6 +1307,8 @@ const navLinks = document.querySelectorAll(".site-nav a");
 const navSections = Array.from(navLinks).map(function (link) {
   return document.querySelector(link.getAttribute("href"));
 });
+// 11주차: 운영체제에서 "동작 줄이기"를 켠 사용자에게는 부드러운 스크롤 대신 바로 이동합니다.
+const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 // 메뉴 열기 버튼이 보이는 폭 (style.css의 @media (max-width: 960px)와 같은 값)
 const mobileMenuQuery = window.matchMedia("(max-width: 960px)");
 
@@ -1288,6 +1330,11 @@ function setCurrentNav(sectionId) {
       link.removeAttribute("aria-current");
     }
   });
+
+  // 11주차: 브라우저 탭 제목도 현재 메뉴에 맞춥니다. 예: "내 신고 내역 | 캠퍼스 분실물 찾기"
+  const currentLink = document.querySelector('.site-nav a[aria-current="page"]');
+  const pageName = currentLink ? currentLink.textContent.trim() : "서비스 소개";
+  document.title = pageName + " | 캠퍼스 분실물 찾기";
 }
 
 // 주소의 #hash가 메뉴 목적지 중 하나면 그 section을, 아니면 null을 돌려줍니다.
@@ -1372,7 +1419,7 @@ function goToSection(sectionId, focusTarget) {
   }
   setCurrentNav(sectionId);
   lockScrollSync(1000);
-  section.scrollIntoView({ behavior: "smooth" });
+  section.scrollIntoView({ behavior: reduceMotionQuery.matches ? "auto" : "smooth" });
   if (focusTarget) {
     focusTarget.focus({ preventScroll: true });
   }
