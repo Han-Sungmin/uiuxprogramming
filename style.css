@@ -588,7 +588,6 @@ input[type="email"].is-invalid {
 }
 
 .report-progress li {
-  padding: 8px 10px;
   border-bottom: 4px solid #deddea;
   color: #5e6272;
   font-size: 15px;
@@ -596,7 +595,42 @@ input[type="email"].is-invalid {
   counter-increment: report-step;
 }
 
-.report-progress li::before {
+/* 13주차: 단계 이름은 버튼입니다. 칸 전체를 누를 수 있게 버튼이 칸을 꽉 채웁니다. */
+.progress-step {
+  display: block;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px 8px 0 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background-color: transparent;
+}
+
+/* 지금 단계 · 아직 안 간 단계(disabled)는 보통 글자처럼 보입니다. */
+.progress-step:disabled {
+  cursor: default;
+}
+
+/* 지나온 단계(누를 수 있음): 색 + 밑줄 + 손가락 커서로 누를 수 있음을 알립니다. */
+.progress-step:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.progress-step:not(:disabled):hover {
+  background-color: var(--primary-soft);
+}
+
+.report-flow .report-progress .progress-step:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+
+.report-progress li .progress-step::before {
   content: counter(report-step) ". ";
 }
 
@@ -606,7 +640,7 @@ input[type="email"].is-invalid {
 }
 
 /* 11주차: 지금 단계는 색만이 아니라 ▶ 기호로도 구분합니다. (지난 단계는 ✓) */
-.report-progress li.is-current::before {
+.report-progress li.is-current .progress-step::before {
   content: "▶ " counter(report-step) ". ";
 }
 
@@ -615,7 +649,7 @@ input[type="email"].is-invalid {
   color: #4038a5;
 }
 
-.report-progress li.is-done::before {
+.report-progress li.is-done .progress-step::before {
   content: "✓ ";
 }
 
@@ -1572,8 +1606,11 @@ body.dark #subscribe-message.is-info { color: #4038a5; }
 
   /* 7주차 신고 흐름: 단계 영역을 꽉 채우고, 버튼은 세로로 쌓아 다음 행동 버튼을 위에 둡니다. */
   .report-progress li {
-    padding: 8px 4px;
     font-size: 14px;
+  }
+
+  .report-progress .progress-step {
+    padding: 8px 4px;
   }
 
   .report-step {

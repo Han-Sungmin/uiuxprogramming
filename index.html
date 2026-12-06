@@ -251,10 +251,12 @@
           <p id="draftStatus" role="status" aria-live="polite"></p>
           <button id="draftDiscard" class="secondary-button" type="button" hidden>처음부터 입력하기</button>
         </div>
-        <ol class="report-progress" aria-label="신고 진행 단계">
-          <li data-step="1">물건 정보</li>
-          <li data-step="2">장소·연락</li>
-          <li data-step="3">내용 확인</li>
+        <!-- 13주차 사용자 테스트(P01) 반영: 지나온 단계(✓)는 단계 이름을 눌러 바로 돌아갈 수 있습니다.
+             지금 단계·아직 안 간 단계·접수 중·완료 후에는 disabled라 누를 수 없고 Tab 순서에서도 빠집니다. -->
+        <ol id="reportProgress" class="report-progress" aria-label="신고 진행 단계">
+          <li data-step="1"><button class="progress-step" type="button" data-go-step="1" disabled>물건 정보</button></li>
+          <li data-step="2"><button class="progress-step" type="button" data-go-step="2" disabled>장소·연락</button></li>
+          <li data-step="3"><button class="progress-step" type="button" data-go-step="3" disabled>내용 확인</button></li>
         </ol>
         <p id="reportProgressText" class="report-progress-text" aria-live="polite">1 / 3 단계 · 물건 정보</p>
         <p class="required-guide"><span class="required-badge">필수</span> 표시가 있는 항목은 꼭 입력해야 합니다.</p>
@@ -380,7 +382,7 @@
         <section class="report-step" data-step="3" aria-labelledby="reportTitle3" hidden>
           <h3 id="reportTitle3" tabindex="-1">신고 내용을 확인해 주세요</h3>
           <dl id="reportSummary" class="report-summary"></dl>
-          <p class="field-help">고칠 내용이 있으면 이전으로 돌아가 수정하세요. 입력한 값은 그대로 남아 있습니다.</p>
+          <p class="field-help">고칠 내용이 있으면 위의 단계 이름(✓ 물건 정보 · ✓ 장소·연락)이나 이전을 눌러 돌아가 수정하세요. 입력한 값은 그대로 남아 있습니다.</p>
           <!-- 9주차: 접수 중 · 실패 상태를 알려 주는 자리 -->
           <p id="reportSubmitStatus" class="submit-status" role="status" tabindex="-1"></p>
           <div class="step-actions">

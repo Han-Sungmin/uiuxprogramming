@@ -348,6 +348,7 @@ function showReportStep(step, moveFocus, saveStep) {
   reportProgressText.textContent = step <= 3
     ? step + " / 3 단계 · " + reportStepNames[step - 1]
     : "신고 완료";
+  updateProgressButtons();
 
   // 새 단계의 제목으로 초점을 옮겨 화면과 키보드 위치를 맞춥니다.
   if (moveFocus !== false) {
@@ -745,6 +746,7 @@ function setSubmitState(state, message) {
   confirmSubmitButton.disabled = isSaving;
   reportBack3.disabled = isSaving;
   draftDiscard.disabled = isSaving; // 13주차: 접수 중에는 '처음부터 입력하기'도 잠급니다.
+  updateProgressButtons(); // 13주차: 접수 중에는 진행 표시의 단계 이동도 잠급니다.
   reportForm.setAttribute("aria-busy", String(isSaving));
   reportSubmitStatus.classList.remove("is-loading", "is-error");
 
@@ -1918,7 +1920,37 @@ function handleDraftDiscard() {
   setDraftStatus(draftMessages.discarded, false);
 }
 
+// ---------------------------------------------------------------
+// 13주차 사용자 테스트 반영 (P01, 1차): "이전 정보를 볼 때 '이전' 버튼 말고 위의 '물건 정보', '장소·연락'을 눌러 돌아가고 싶다"
+// → 진행 표시에서 지나온 단계(✓)만 누를 수 있게 합니다. 값은 '이전'과 같이 그대로 남고, 앞으로 건너뛰지는 않습니다.
+// ---------------------------------------------------------------
+const reportProgress = document.querySelector("#reportProgress");
+
+function updateProgressButtons() {
+  reportProgress.querySelectorAll(".progress-step").forEach(function (button) {
+    const buttonStep = Number(button.dataset.goStep);
+    const canGo = buttonStep < currentStep && currentStep <= 3 && !isSaving;
+    button.disabled = !canGo;
+    // 보이는 문구(예: 물건 정보)를 그대로 포함한 이름으로, 누르면 무슨 일이 생기는지 알려 줍니다.
+    if (canGo) {
+      button.setAttribute("aria-label", reportStepNames[buttonStep - 1] + " 단계로 돌아가기 (입력한 값 유지)");
+    } else {
+      button.removeAttribute("aria-label");
+    }
+  });
+}
+
+// click(진행 표시의 단계 이름): 지나온 단계로 돌아가고 그 단계 제목으로 초점을 옮깁니다.
+function handleProgressClick(event) {
+  const button = event.target.closest(".progress-step");
+  if (!button || button.disabled || isSaving) {
+    return;
+  }
+  showReportStep(Number(button.dataset.goStep));
+}
+
 // 이벤트 연결: 폼 안의 모든 입력·선택 변경을 한곳에서 받습니다. (이벤트 위임)
+reportProgress.addEventListener("click", handleProgressClick);
 reportForm.addEventListener("input", saveDraft);
 reportForm.addEventListener("change", saveDraft);
 draftDiscard.addEventListener("click", handleDraftDiscard);
