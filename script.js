@@ -7,7 +7,9 @@
 // 10주차: 고정 메뉴의 현재 위치 표시(aria-current) · 신고 내역 상태 필터(aria-pressed) · 모바일 메뉴(aria-expanded)를 추가합니다.
 // 11주차: 웹 접근성 — 탭 방향키 이동 · 메뉴에 맞춘 브라우저 탭 제목 · 신고별 버튼 이름 · 알림 신청 오류 연결 · 동작 줄이기 설정 존중
 // 12주차: 재사용 UI 컴포넌트 — 탭(initTabs) · 아코디언(initAccordion) · 모달(openModal/closeModal)을
-//         data- 속성 하나로 어디서나 같은 규칙으로 동작하게 정리합니다. (맨 아래 12주차 부분)
+//         data- 속성 하나로 어디서나 같은 규칙으로 동작하게 정리합니다.
+// 13주차: 작성 상태 복구 — 분실물 신고의 입력값·선택값·진행 단계를 sessionStorage에 임시 보관하고,
+//         새로고침하면 작성하던 단계와 안내를 복구합니다. (맨 아래 13주차 부분)
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -324,8 +326,9 @@ function getContactValue() {
 
 // ---------------------------------------------------------------
 // showReportStep: 현재 단계만 보여 주고 진행 표시를 바꿉니다.
+// 13주차: saveStep이 false가 아니면 1~3단계로 옮길 때 작성 단계도 임시 보관합니다. (복구할 때는 false)
 // ---------------------------------------------------------------
-function showReportStep(step, moveFocus) {
+function showReportStep(step, moveFocus, saveStep) {
   currentStep = step;
   reportSteps.forEach(function (item) {
     item.hidden = Number(item.dataset.step) !== step;
@@ -349,6 +352,10 @@ function showReportStep(step, moveFocus) {
   // 새 단계의 제목으로 초점을 옮겨 화면과 키보드 위치를 맞춥니다.
   if (moveFocus !== false) {
     document.querySelector("#reportTitle" + step).focus();
+  }
+
+  if (saveStep !== false && step <= 3) {
+    saveDraft();
   }
 }
 
@@ -737,6 +744,7 @@ function setSubmitState(state, message) {
   reportSubmitButton.disabled = isSaving;
   confirmSubmitButton.disabled = isSaving;
   reportBack3.disabled = isSaving;
+  draftDiscard.disabled = isSaving; // 13주차: 접수 중에는 '처음부터 입력하기'도 잠급니다.
   reportForm.setAttribute("aria-busy", String(isSaving));
   reportSubmitStatus.classList.remove("is-loading", "is-error");
 
@@ -828,6 +836,7 @@ function completeReport(report) {
   }
   reportResult.textContent += " 이 신고는 '내 신고 내역'에서 다시 열어 보거나 취소할 수 있습니다.";
 
+  clearDraft(); // 13주차: 저장에 성공했으므로 임시 보관한 작성 내용을 지웁니다. (다음 신고에 이전 값이 나타나지 않게)
   hideFormAlert();
   renderHistory();
   showReportStep(4);
@@ -844,6 +853,7 @@ function handleReportPlace() {
 
 // click(다른 물건 신고하기): 입력값 · 조건부 칸 · 오류 · 상태 문구 · 버튼 상태를 모두 초기화하고 1단계로 돌아갑니다.
 function handleReportRestart() {
+  clearDraft(); // 13주차: 임시 보관한 작성 내용도 함께 지웁니다.
   reportForm.reset(); // 입력·선택·체크·라디오 값을 처음 상태로
 
   setConditionalField(hasMark, itemMarkField, itemMark, false);
@@ -1729,3 +1739,189 @@ document.querySelectorAll("dialog.modal").forEach(function (dialog) {
   dialog.addEventListener("keydown", handleModalKeydown);
 });
 document.addEventListener("click", handleModalOpenClick);
+
+// ===============================================================
+// 13주차: 작성 상태 복구 (분실물 신고)
+// 문제(QA): 3단계 '내용 확인'에서 신고 확정 전에 새로고침하면 소개 화면으로 돌아가고,
+//           입력·선택한 값 8개와 작성 단계가 모두 사라져 처음부터 다시 입력해야 했습니다.
+// 저장: 입력하거나 선택을 바꿀 때(input · change), 1~3단계를 옮길 때 → sessionStorage(이 탭에만 보관)
+// 복구: 페이지를 열 때 한 번 → 값 채우기 → 조건부 칸 · 글자 수 · 상태 문구 맞추기 → 작성하던 단계와 안내 표시
+// 삭제: '처음부터 입력하기' · '다른 물건 신고하기' · 신고 저장 성공
+// (완료한 신고는 9주차부터 localStorage의 '내 신고 내역'에 남고, 작성 중인 값만 sessionStorage에 따로 둡니다.)
+// ===============================================================
+
+// 1. 필요한 HTML 요소와 저장 이름
+const DRAFT_KEY = "campusLostReportDraft-v1"; // 저장 형식이 바뀌면 v2로 올려 예전 값을 읽지 않게 합니다.
+const draftNotice = document.querySelector("#draftNotice");
+const draftStatus = document.querySelector("#draftStatus");
+const draftDiscard = document.querySelector("#draftDiscard");
+
+// 2. 안내 문구 (색만으로 구분하지 않도록 머리말을 붙입니다)
+const draftMessages = {
+  saved: "✓ 작성 중인 내용을 이 탭에 임시 보관했어요. 새로고침해도 이어서 쓸 수 있어요.",
+  failed: "! 작성 내용을 임시 보관하지 못했어요. 새로고침하면 작성 내용이 사라질 수 있어요.",
+  discarded: "처음부터 입력할 수 있어요. 이전에 작성하던 내용은 지웠습니다."
+};
+
+function setDraftStatus(text, isError) {
+  // 같은 문구를 다시 넣지 않아 글자를 칠 때마다 화면 낭독기가 반복해서 읽지 않게 합니다.
+  if (draftStatus.textContent !== text) {
+    draftStatus.textContent = text;
+  }
+  draftNotice.classList.toggle("is-error", isError === true);
+}
+
+// ---------------------------------------------------------------
+// 값 모으기: 입력값 + 선택값 + 현재 단계
+// 숨겨진 조건부 칸(이름·표시, 이메일)의 값도 함께 보관합니다. (9주차와 같이 다시 열면 그대로 보이게)
+// ---------------------------------------------------------------
+function getDraftValues() {
+  return {
+    category: itemCategory.value,
+    detail: itemDetail.value,
+    hasMark: hasMark.checked,
+    mark: itemMark.value,
+    place: lostPlace.value,
+    date: lostDate.value,
+    contact: getContactValue(),
+    email: contactEmail.value,
+    step: currentStep
+  };
+}
+
+// 아무것도 입력·선택하지 않은 처음 양식은 보관하지 않습니다.
+function hasDraftInput(draft) {
+  return Boolean(draft.category || draft.detail.trim() || draft.hasMark || draft.mark.trim()
+    || draft.place || draft.date || draft.contact || draft.email.trim());
+}
+
+// ---------------------------------------------------------------
+// 임시 보관 · 삭제
+// ---------------------------------------------------------------
+function saveDraft() {
+  if (currentStep > 3) {
+    return; // 완료 화면은 보관하지 않습니다.
+  }
+  const draft = getDraftValues();
+  if (!hasDraftInput(draft)) {
+    clearDraft();
+    return;
+  }
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    setDraftStatus(draftMessages.saved, false);
+    draftDiscard.hidden = false;
+  } catch (error) {
+    // 저장 공간이 막혀도 지금 화면의 입력값은 그대로 남습니다. 새로고침하면 사라질 수 있다고만 알립니다.
+    setDraftStatus(draftMessages.failed, true);
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch (error) {
+    // 저장소에 접근할 수 없는 경우: 지울 것도 없으므로 화면 안내만 정리합니다.
+  }
+  draftDiscard.hidden = true;
+  setDraftStatus("", false);
+}
+
+// ---------------------------------------------------------------
+// 보관값을 안전하게 읽기: 없거나, 읽을 수 없거나, 형식이 다르면 null → 빈 양식(소개 화면)
+// ---------------------------------------------------------------
+function readDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
+    if (!draft || typeof draft !== "object" || typeof draft.detail !== "string") {
+      return null;
+    }
+    return draft;
+  } catch (error) {
+    return null;
+  }
+}
+
+// 문자열만 받고, 입력칸의 최대 글자 수를 넘으면 자릅니다.
+function toDraftText(value, max) {
+  return typeof value === "string" ? value.slice(0, max) : "";
+}
+
+// select에 실제로 있는 선택지일 때만 고릅니다. (없는 값이면 '선택하세요' 상태)
+function selectDraftOption(select, value) {
+  const exists = Array.from(select.options).some(function (option) {
+    return option.value === value;
+  });
+  select.value = exists ? value : "";
+}
+
+// 단계의 필수값이 모두 조건을 만족하는지 확인합니다. (오류 문구는 띄우지 않음)
+function isStepComplete(step) {
+  return stepFields[step].every(function (field) {
+    return field.disabled || fieldRules[field.id]() === "";
+  });
+}
+
+// ---------------------------------------------------------------
+// 값과 화면 상태를 함께 복구합니다. (페이지를 열 때 한 번)
+// ---------------------------------------------------------------
+function restoreDraft() {
+  const draft = readDraft();
+  if (!draft) {
+    clearDraft(); // 읽을 수 없는 값은 남겨 두지 않습니다.
+    return;
+  }
+
+  // ① 입력값 · 선택값 채우기
+  selectDraftOption(itemCategory, draft.category);
+  itemDetail.value = toDraftText(draft.detail, 30);
+  hasMark.checked = draft.hasMark === true;
+  itemMark.value = toDraftText(draft.mark, 20);
+  selectDraftOption(lostPlace, draft.place);
+  lostDate.value = /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : "";
+  contactRadios.forEach(function (radio) {
+    radio.checked = radio.value === draft.contact;
+  });
+  contactEmail.value = toDraftText(draft.email, 100);
+
+  // ② 조건부 칸(표시 · disabled · aria-expanded)과 글자 수 · 조건 충족 문구 맞추기
+  setConditionalField(hasMark, itemMarkField, itemMark, hasMark.checked);
+  setConditionalField(contactEmailRadio, contactEmailField, contactEmail, getContactValue() === "email");
+  [itemDetail, itemMark, contactEmail].forEach(updateFieldStatus);
+
+  // ③ 작성 단계: 앞 단계가 모두 채워져 있을 때만 보관한 단계를 엽니다. (아니면 채워야 할 첫 단계)
+  let step = [1, 2, 3].includes(draft.step) ? draft.step : 1;
+  if (step >= 2 && !isStepComplete(1)) {
+    step = 1;
+  } else if (step === 3 && !isStepComplete(2)) {
+    step = 2;
+  }
+  if (step === 3) {
+    renderReportSummary(); // 확인 화면은 복구한 값으로 다시 만듭니다.
+  }
+
+  // ④ 소개 화면 대신 작성하던 단계를 보여 주고 안내합니다. (복구한 값을 다시 저장하지 않도록 saveStep = false)
+  reportIntro.hidden = true;
+  reportForm.hidden = false;
+  showReportStep(step, false, false);
+  setDraftStatus("↺ 작성하던 신고를 불러왔어요. " + step + "단계 '" + reportStepNames[step - 1]
+    + "'부터 이어서 작성하세요.", false);
+  draftDiscard.hidden = false;
+}
+
+// click(처음부터 입력하기): 임시 보관한 내용과 입력값을 모두 지우고 빈 1단계를 엽니다. '내 신고 내역'은 그대로입니다.
+function handleDraftDiscard() {
+  if (isSaving) {
+    return;
+  }
+  handleReportRestart(); // 9주차 초기화(값 · 조건부 칸 · 오류 · 상태 문구 · 버튼)를 그대로 사용 + clearDraft()
+  setDraftStatus(draftMessages.discarded, false);
+}
+
+// 이벤트 연결: 폼 안의 모든 입력·선택 변경을 한곳에서 받습니다. (이벤트 위임)
+reportForm.addEventListener("input", saveDraft);
+reportForm.addEventListener("change", saveDraft);
+draftDiscard.addEventListener("click", handleDraftDiscard);
+
+// 페이지를 열 때(새로고침 포함) 한 번 복구합니다.
+restoreDraft();
