@@ -10,6 +10,7 @@
 //         data- 속성 하나로 어디서나 같은 규칙으로 동작하게 정리합니다.
 // 13주차: 작성 상태 복구 — 분실물 신고의 입력값·선택값·진행 단계를 sessionStorage에 임시 보관하고,
 //         새로고침하면 작성하던 단계와 안내를 복구합니다. (맨 아래 13주차 부분)
+// 14주차: 사용성 개선 — 새 신고가 목록 조건에 가려지지 않게 하기(showNewReportInHistory) · 시작/다시 시작 뒤 첫 입력칸으로 초점
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -621,7 +622,8 @@ function renderReportSummary() {
 function handleReportStart() {
   reportIntro.hidden = true;
   reportForm.hidden = false;
-  showReportStep(1);
+  showReportStep(1, false);
+  itemCategory.focus(); // 14주차: 시작하면 첫 입력칸에서 바로 고를 수 있게 합니다.
 }
 
 // 단계 검사: 막히면 상단 안내 + 첫 오류 칸 초점, 통과하면 true
@@ -840,6 +842,7 @@ function completeReport(report) {
 
   clearDraft(); // 13주차: 저장에 성공했으므로 임시 보관한 작성 내용을 지웁니다. (다음 신고에 이전 값이 나타나지 않게)
   hideFormAlert();
+  showNewReportInHistory(report);
   renderHistory();
   showReportStep(4);
   console.log("분실물 신고 접수:", report);
@@ -871,7 +874,9 @@ function handleReportRestart() {
   reportNumber.textContent = "";
   reportResult.textContent = "";
 
-  showReportStep(1);
+  // 14주차: 비운 양식에서 바로 입력할 수 있게 첫 입력칸(물건 종류)으로 초점을 옮깁니다. ('처음부터 입력하기'도 이 함수를 씁니다.)
+  showReportStep(1, false);
+  itemCategory.focus();
 }
 
 // 미래 날짜는 달력에서 고를 수 없게 막아 둡니다.
@@ -1186,6 +1191,22 @@ function resetHistorySearch() {
   appliedKeyword = "";
   appliedStatus = "all";
   renderHistory();
+}
+
+// 14주차: 새 신고를 접수했을 때 지금 고른 조건(상태 필터 · 검색어)에 가려지면,
+// 조건을 풀어 '전체'로 바꾸고 이유를 알려 줍니다. (예: '취소됨'을 보던 중 새 신고 → 목록에 새 신고가 없어 보이던 문제)
+// 새 신고가 이미 보이는 조건이면 사용자가 고른 조건을 그대로 둡니다.
+function showNewReportInHistory(report) {
+  if (getFilteredReports().includes(report)) {
+    return;
+  }
+  const conditionText = getConditionText();
+  historyKeyword.value = "";
+  clearFieldError(historyKeyword);
+  appliedKeyword = "";
+  appliedStatus = "all";
+  historyNotice.textContent = "방금 접수한 신고 " + report.number + "도 보이도록 목록 조건(" + conditionText
+    + ")을 풀고 '전체'로 바꿨습니다.";
 }
 
 // click(조건 초기화)
