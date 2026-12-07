@@ -11,6 +11,7 @@
 // 13주차: 작성 상태 복구 — 분실물 신고의 입력값·선택값·진행 단계를 sessionStorage에 임시 보관하고,
 //         새로고침하면 작성하던 단계와 안내를 복구합니다. (맨 아래 13주차 부분)
 // 14주차: 사용성 개선 — 새 신고가 목록 조건에 가려지지 않게 하기(showNewReportInHistory) · 시작/다시 시작 뒤 첫 입력칸으로 초점
+// 기말: 어두운 화면 설정을 localStorage에 남겨 새로고침해도 유지(updateThemeButton · index.html body 바로 뒤 스크립트)
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -37,11 +38,25 @@ let isSubmitted = false; // 방금 신청이 완료됐는지 여부
 // ---------------------------------------------------------------
 // click: 밝은 화면 ↔ 어두운 화면 전환
 // ---------------------------------------------------------------
-function handleThemeClick() {
-  const isDark = document.body.classList.toggle("dark");
+// 기말: 고른 화면을 localStorage에 남겨 새로고침·다시 방문해도 유지합니다.
+//       (첫 화면 적용은 index.html의 body 바로 뒤 짧은 스크립트가 하고, 여기서는 버튼 문구만 맞춥니다.)
+const THEME_KEY = "campusLostTheme";
 
+function updateThemeButton() {
+  const isDark = document.body.classList.contains("dark");
   // 11주차: 문구가 "누르면 바뀔 화면"을 알려 주므로 aria-pressed는 쓰지 않습니다.
   themeButton.textContent = isDark ? "밝은 화면으로 보기" : "어두운 화면으로 보기";
+}
+
+function handleThemeClick() {
+  const isDark = document.body.classList.toggle("dark");
+  updateThemeButton();
+
+  try {
+    localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+  } catch (error) {
+    // 저장이 막혀도 지금 화면 전환은 그대로 됩니다. (새로고침하면 밝은 화면으로 돌아감)
+  }
 }
 
 // ---------------------------------------------------------------
@@ -237,6 +252,7 @@ function initTabs(tabList) {
 
 // 이벤트와 함수를 연결합니다.
 themeButton.addEventListener("click", handleThemeClick);
+updateThemeButton(); // 기말: 저장된 화면으로 시작했으면 버튼 문구도 맞춥니다.
 subscribeForm.addEventListener("submit", handleSubscribe);
 emailInput.addEventListener("input", handleEmailInput);
 keywordInput.addEventListener("input", handleKeywordInput);
@@ -520,13 +536,15 @@ function updateFieldStatus(field) {
 // input · change: 상태 문구를 갱신하고, 이미 오류가 난 칸이면 다시 검사해 고쳐지면 오류를 지웁니다.
 function handleReportFieldInput(event) {
   const field = event.currentTarget;
-  hideFormAlertIfFixed();
 
   if (field.classList.contains("has-error")) {
     validateField(field);
   } else {
     updateFieldStatus(field);
   }
+  // 기말: 이 칸을 다시 검사한 '뒤에' 상단 안내를 갱신합니다.
+  // (전에는 검사 전에 확인해서, 마지막 오류를 고쳐도 '수정이 필요한 항목이 2개' 안내가 남아 있었음)
+  hideFormAlertIfFixed();
 }
 
 // ---------------------------------------------------------------
@@ -574,9 +592,16 @@ function hideFormAlert() {
 }
 
 // 오류가 모두 고쳐지면 상단 안내도 지웁니다.
+// 기말: 일부만 고쳤으면 아직 남은 항목만 다시 적습니다. (고친 칸이 안내에 남아 있지 않게)
 function hideFormAlertIfFixed() {
-  if (!reportForm.querySelector('[aria-invalid="true"]')) {
+  if (reportFormAlert.hidden) {
+    return;
+  }
+  const remaining = Array.from(reportForm.querySelectorAll('[aria-invalid="true"]'));
+  if (remaining.length === 0) {
     hideFormAlert();
+  } else {
+    showFormAlert(remaining);
   }
 }
 
