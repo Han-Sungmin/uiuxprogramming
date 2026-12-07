@@ -145,6 +145,40 @@ main,
   font-size: 18px;
 }
 
+/* 기말: 첫 화면의 대상 사용자 안내와 대표 과업 시작 링크 */
+.header-target {
+  max-width: 640px;
+  margin: -12px 0 24px;
+  color: #3f4352;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.hero-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  text-decoration: none;
+}
+
+body.dark .header-target {
+  color: #d4d6e0;
+}
+
+@media (max-width: 480px) {
+  .hero-link {
+    flex: 1 1 100%;
+  }
+}
+
 /* 6주차: 화면 테마 전환 버튼 */
 .theme-button {
   margin-bottom: 20px;

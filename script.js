@@ -11,7 +11,7 @@
 // 13주차: 작성 상태 복구 — 분실물 신고의 입력값·선택값·진행 단계를 sessionStorage에 임시 보관하고,
 //         새로고침하면 작성하던 단계와 안내를 복구합니다. (맨 아래 13주차 부분)
 // 14주차: 사용성 개선 — 새 신고가 목록 조건에 가려지지 않게 하기(showNewReportInHistory) · 시작/다시 시작 뒤 첫 입력칸으로 초점
-// 기말: 어두운 화면 설정을 localStorage에 남겨 새로고침해도 유지(updateThemeButton · index.html body 바로 뒤 스크립트)
+// 기말: 어두운 화면 설정 유지(updateThemeButton · theme-init.js) · 오류를 고치면 상단 안내 갱신(hideFormAlertIfFixed) · 첫 화면 신고 시작 링크(handleHeroReportClick)
 
 // 1. 필요한 HTML 요소를 선택합니다.
 const themeButton = document.querySelector("#themeButton");
@@ -651,6 +651,21 @@ function handleReportStart() {
   itemCategory.focus(); // 14주차: 시작하면 첫 입력칸에서 바로 고를 수 있게 합니다.
 }
 
+// 기말: 첫 화면의 '분실물 신고 시작하기' 링크
+// 아직 시작 전이면 신고 영역으로 이동하면서 1단계를 바로 열고 첫 입력칸에 초점을 둡니다. (버튼을 한 번 더 누르지 않게)
+// 이미 작성 중이면(복구된 신고 포함) 적던 내용을 그대로 두고 신고 영역으로만 이동합니다.
+function handleHeroReportClick(event) {
+  event.preventDefault();
+  if (!reportIntro.hidden) {
+    reportIntro.hidden = true;
+    reportForm.hidden = false;
+    showReportStep(1, false);
+    goToSection("report", itemCategory);
+  } else {
+    goToSection("report");
+  }
+}
+
 // 단계 검사: 막히면 상단 안내 + 첫 오류 칸 초점, 통과하면 true
 function checkStep(step) {
   const invalidFields = validateFields(stepFields[step]);
@@ -909,6 +924,7 @@ lostDate.max = getTodayText();
 
 // 이벤트와 함수를 연결합니다.
 reportStartButton.addEventListener("click", handleReportStart);
+document.querySelector("#heroReportLink").addEventListener("click", handleHeroReportClick);
 reportForm.addEventListener("submit", handleReportFormSubmit);
 document.querySelector("#reportNext1").addEventListener("click", handleReportNext1);
 document.querySelector("#reportBack2").addEventListener("click", function () {
